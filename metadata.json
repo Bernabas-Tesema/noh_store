@@ -1,0 +1,6 @@
+{
+  "name": "EMUSH Furniture",
+  "description": "Official company website for EMUSH Furniture: premium handcrafted furniture, custom interior design, and modern woodwork in Ethiopia.",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}
