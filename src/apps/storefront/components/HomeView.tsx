@@ -118,11 +118,11 @@ export const HomeView: React.FC<HomeViewProps> = ({
   const [categoriesExpanded, setCategoriesExpanded] = useState<boolean>(false);
   const [quickAddedId, setQuickAddedId] = useState<string | null>(null);
 
-  // Promotional Carousel state (keep only hero & editorial slides — exclude 3rd promo banner image)
+  // Promotional Carousel state (keep only the primary hero slide)
   const activeBanners = useMemo(
     () =>
       [...banners]
-        .filter((b) => b.active && b.position !== 'promo')
+        .filter((b) => b.active && b.position === 'hero')
         .sort((a, b) => a.order - b.order),
     [banners]
   );

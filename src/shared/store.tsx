@@ -27,6 +27,28 @@ import {
 } from './types';
 import { INITIAL_STORE_STATE } from './seedData';
 import { hashPassword, verifyPassword } from './crypto';
+import {
+  apiRequest,
+  applyBootstrapToState,
+  getAuthToken,
+  mapBackendActivityLog,
+  mapBackendBanner,
+  mapBackendCategory,
+  mapBackendContactMessage,
+  mapBackendCoupon,
+  mapBackendDeliveryZone,
+  mapBackendFaq,
+  mapBackendHomepageSection,
+  mapBackendMedia,
+  mapBackendNavLink,
+  mapBackendOrder,
+  mapBackendProduct,
+  mapBackendReview,
+  mapBackendUserToAdmin,
+  mapBackendUserToCustomer,
+  mapRolePermissionsList,
+  setAuthTokens,
+} from './api';
 
 const STORAGE_KEY = 'nuha_store_state_v6';
 const AUTH_CUSTOMER_KEY = 'nuha_customer_session_id';
@@ -75,7 +97,7 @@ interface NuhaStoreContextValue {
   loginCustomer: (email: string, password: string) => Promise<{ ok: boolean; error?: string }>;
   logoutCustomer: () => void;
   updateCustomerProfile: (patch: Partial<Pick<CustomerAccount, 'fullName' | 'phone' | 'defaultAddress' | 'city'>>) => void;
-  placeOrder: (payload: CheckoutPayload) => { ok: boolean; order?: Order; error?: string };
+  placeOrder: (payload: CheckoutPayload) => Promise<{ ok: boolean; order?: Order; error?: string }>;
   submitReview: (payload: {
     productId: string;
     customerName: string;
@@ -290,6 +312,187 @@ export const NuhaStoreProvider: React.FC<{ children: React.ReactNode }> = ({ chi
     };
   }, []);
 
+  const syncBootstrap = useCallback(async () => {
+    try {
+      const boot = await apiRequest<any>('/bootstrap/');
+      setState((prev) => applyBootstrapToState(prev, boot));
+    } catch (err) {
+      console.warn('Backend bootstrap unavailable, using cached state:', err);
+    }
+  }, []);
+
+  const syncAdminData = useCallback(async () => {
+    if (!getAuthToken('admin')) return;
+    try {
+      const [
+        productsRes,
+        categoriesRes,
+        ordersRes,
+        couponsRes,
+        reviewsRes,
+        bannersRes,
+        sectionsRes,
+        faqsRes,
+        navRes,
+        mediaRes,
+        messagesRes,
+        customersRes,
+        adminUsersRes,
+        rolePermsRes,
+        logsRes,
+        zonesRes,
+      ] = await Promise.allSettled([
+        apiRequest<any[]>('/products/', { authScope: 'admin' }),
+        apiRequest<any[]>('/categories/', { authScope: 'admin' }),
+        apiRequest<any[]>('/orders/', { authScope: 'admin' }),
+        apiRequest<any[]>('/coupons/', { authScope: 'admin' }),
+        apiRequest<any[]>('/reviews/', { authScope: 'admin' }),
+        apiRequest<any[]>('/banners/', { authScope: 'admin' }),
+        apiRequest<any[]>('/homepage-sections/', { authScope: 'admin' }),
+        apiRequest<any[]>('/faqs/', { authScope: 'admin' }),
+        apiRequest<any[]>('/nav-links/', { authScope: 'admin' }),
+        apiRequest<any[]>('/media/', { authScope: 'admin' }),
+        apiRequest<any[]>('/contact-messages/', { authScope: 'admin' }),
+        apiRequest<any[]>('/admin/customers/', { authScope: 'admin' }),
+        apiRequest<any[]>('/admin/users/', { authScope: 'admin' }),
+        apiRequest<any[]>('/admin/role-permissions/', { authScope: 'admin' }),
+        apiRequest<any[]>('/admin/activity-logs/', { authScope: 'admin' }),
+        apiRequest<any[]>('/delivery-zones/', { authScope: 'admin' }),
+      ]);
+
+      setState((prev) => ({
+        ...prev,
+        products:
+          productsRes.status === 'fulfilled' && Array.isArray(productsRes.value)
+            ? productsRes.value.map(mapBackendProduct)
+            : prev.products,
+        categories:
+          categoriesRes.status === 'fulfilled' && Array.isArray(categoriesRes.value)
+            ? categoriesRes.value.map(mapBackendCategory)
+            : prev.categories,
+        orders:
+          ordersRes.status === 'fulfilled' && Array.isArray(ordersRes.value)
+            ? ordersRes.value.map(mapBackendOrder)
+            : prev.orders,
+        coupons:
+          couponsRes.status === 'fulfilled' && Array.isArray(couponsRes.value)
+            ? couponsRes.value.map(mapBackendCoupon)
+            : prev.coupons,
+        reviews:
+          reviewsRes.status === 'fulfilled' && Array.isArray(reviewsRes.value)
+            ? reviewsRes.value.map(mapBackendReview)
+            : prev.reviews,
+        banners:
+          bannersRes.status === 'fulfilled' && Array.isArray(bannersRes.value)
+            ? bannersRes.value.map(mapBackendBanner)
+            : prev.banners,
+        homepageSections:
+          sectionsRes.status === 'fulfilled' && Array.isArray(sectionsRes.value)
+            ? sectionsRes.value.map(mapBackendHomepageSection)
+            : prev.homepageSections,
+        faqs:
+          faqsRes.status === 'fulfilled' && Array.isArray(faqsRes.value)
+            ? faqsRes.value.map(mapBackendFaq)
+            : prev.faqs,
+        navLinks:
+          navRes.status === 'fulfilled' && Array.isArray(navRes.value)
+            ? navRes.value.map(mapBackendNavLink)
+            : prev.navLinks,
+        mediaLibrary:
+          mediaRes.status === 'fulfilled' && Array.isArray(mediaRes.value)
+            ? mediaRes.value.map(mapBackendMedia)
+            : prev.mediaLibrary,
+        contactMessages:
+          messagesRes.status === 'fulfilled' && Array.isArray(messagesRes.value)
+            ? messagesRes.value.map(mapBackendContactMessage)
+            : prev.contactMessages,
+        customers:
+          customersRes.status === 'fulfilled' && Array.isArray(customersRes.value)
+            ? customersRes.value.map(mapBackendUserToCustomer)
+            : prev.customers,
+        adminUsers:
+          adminUsersRes.status === 'fulfilled' && Array.isArray(adminUsersRes.value)
+            ? adminUsersRes.value.map(mapBackendUserToAdmin)
+            : prev.adminUsers,
+        rolePermissions:
+          rolePermsRes.status === 'fulfilled' && Array.isArray(rolePermsRes.value)
+            ? mapRolePermissionsList(rolePermsRes.value, prev.rolePermissions)
+            : prev.rolePermissions,
+        activityLogs:
+          logsRes.status === 'fulfilled' && Array.isArray(logsRes.value)
+            ? logsRes.value.map(mapBackendActivityLog)
+            : prev.activityLogs,
+        deliverySettings:
+          zonesRes.status === 'fulfilled' && Array.isArray(zonesRes.value)
+            ? { ...prev.deliverySettings, zones: zonesRes.value.map(mapBackendDeliveryZone) }
+            : prev.deliverySettings,
+      }));
+    } catch (err) {
+      console.warn('Admin data sync failed:', err);
+    }
+  }, []);
+
+  useEffect(() => {
+    let active = true;
+    const hydrateFromBackend = async () => {
+      await syncBootstrap();
+      if (!active) return;
+
+      if (getAuthToken('customer')) {
+        try {
+          const [me, myOrders] = await Promise.all([
+            apiRequest<any>('/auth/me/', { authScope: 'customer' }),
+            apiRequest<any[]>('/orders/', { authScope: 'customer' }).catch(() => []),
+          ]);
+          if (!active) return;
+          const mappedCustomer = mapBackendUserToCustomer(me);
+          setCustomerId(mappedCustomer.id);
+          try {
+            localStorage.setItem(AUTH_CUSTOMER_KEY, mappedCustomer.id);
+          } catch {
+            // ignore
+          }
+          setState((prev) => {
+            const exists = prev.customers.some((c) => c.id === mappedCustomer.id);
+            return {
+              ...prev,
+              customers: exists
+                ? prev.customers.map((c) => (c.id === mappedCustomer.id ? mappedCustomer : c))
+                : [mappedCustomer, ...prev.customers],
+              orders: Array.isArray(myOrders) && myOrders.length > 0
+                ? myOrders.map(mapBackendOrder)
+                : prev.orders,
+            };
+          });
+        } catch {
+          setAuthTokens('customer', null, null);
+        }
+      }
+
+      if (getAuthToken('admin')) {
+        try {
+          const me = await apiRequest<any>('/auth/me/', { authScope: 'admin' });
+          if (!active) return;
+          if (me && me.role && me.role !== 'customer') {
+            setAdminSession({
+              adminId: String(me.id),
+              email: me.email,
+              name: me.full_name || me.username,
+              role: me.role,
+            });
+            await syncAdminData();
+          }
+        } catch {
+          setAuthTokens('admin', null, null);
+        }
+      }
+    };
+    hydrateFromBackend();
+    return () => {
+      active = false;
+    };
+  }, [syncBootstrap, syncAdminData]);
+
   const appendLog = useCallback(
     (
       currentLogs: ActivityLog[],
@@ -391,6 +594,13 @@ export const NuhaStoreProvider: React.FC<{ children: React.ReactNode }> = ({ chi
             };
           }),
         }));
+        if (getAuthToken('customer')) {
+          apiRequest('/wishlist/toggle/', {
+            method: 'POST',
+            authScope: 'customer',
+            body: JSON.stringify({ product_id: Number(productId) }),
+          }).catch((err) => console.warn('Wishlist sync failed:', err));
+        }
       } else {
         setGuestWishlist((prev) =>
           prev.includes(productId) ? prev.filter((id) => id !== productId) : [...prev, productId]
@@ -414,74 +624,89 @@ export const NuhaStoreProvider: React.FC<{ children: React.ReactNode }> = ({ chi
       if (!cleanEmail || !data.fullName.trim() || data.password.length < 6) {
         return { ok: false, error: 'Please complete all fields (password min 6 characters).' };
       }
-      if (state.customers.some((c) => c.email.toLowerCase() === cleanEmail)) {
-        return { ok: false, error: 'An account with this email already exists.' };
-      }
 
-      const passwordHash = await hashPassword(data.password);
-      const newCust: CustomerAccount = {
-        id: `cust-${Date.now()}`,
-        fullName: data.fullName.trim(),
-        email: cleanEmail,
-        phone: data.phone.trim(),
-        passwordHash,
-        defaultAddress: data.defaultAddress.trim(),
-        city: data.city.trim() || 'Addis Ababa',
-        wishlistIds: [...guestWishlist],
-        status: 'active',
-        createdAt: new Date().toISOString(),
-      };
-
-      commitState((prev) => ({
-        ...prev,
-        customers: [newCust, ...prev.customers],
-        activityLogs: appendLog(
-          prev.activityLogs,
-          'Registered New Client Account',
-          'Customer',
-          newCust.email,
-          { name: newCust.fullName, role: 'customer' }
-        ),
-      }));
-
-      setCustomerId(newCust.id);
       try {
-        localStorage.setItem(AUTH_CUSTOMER_KEY, newCust.id);
-      } catch {
-        // ignore
+        const res = await apiRequest<{ access: string; refresh: string; user: any }>('/auth/register/', {
+          method: 'POST',
+          body: JSON.stringify({
+            full_name: data.fullName.trim(),
+            email: cleanEmail,
+            phone: data.phone.trim(),
+            password: data.password,
+            default_address: data.defaultAddress.trim(),
+            city: data.city.trim() || 'Addis Ababa',
+          }),
+        });
+        setAuthTokens('customer', res.access, res.refresh);
+        const newCust = mapBackendUserToCustomer(res.user);
+        newCust.wishlistIds = Array.from(new Set([...newCust.wishlistIds, ...guestWishlist]));
+
+        commitState((prev) => ({
+          ...prev,
+          customers: [newCust, ...prev.customers.filter((c) => c.id !== newCust.id)],
+        }));
+        setCustomerId(newCust.id);
+        try {
+          localStorage.setItem(AUTH_CUSTOMER_KEY, newCust.id);
+        } catch {
+          // ignore
+        }
+        return { ok: true };
+      } catch (err) {
+        return {
+          ok: false,
+          error: err instanceof Error ? err.message : 'Unable to register account.',
+        };
       }
-      return { ok: true };
     },
-    [state.customers, guestWishlist, commitState, appendLog]
+    [guestWishlist, commitState]
   );
 
   const loginCustomer = useCallback(
     async (email: string, password: string) => {
       const cleanEmail = email.trim().toLowerCase();
-      const found = state.customers.find((c) => c.email.toLowerCase() === cleanEmail);
-      if (!found) {
-        return { ok: false, error: 'No client account found for this email.' };
-      }
-      if (found.status === 'blocked') {
-        return { ok: false, error: 'This account is suspended. Please contact concierge.' };
-      }
-      const valid = await verifyPassword(password, found.passwordHash);
-      if (!valid) {
-        return { ok: false, error: 'Incorrect password.' };
-      }
-      setCustomerId(found.id);
       try {
-        localStorage.setItem(AUTH_CUSTOMER_KEY, found.id);
-      } catch {
-        // ignore
+        const res = await apiRequest<{ access: string; refresh: string; user: any }>('/auth/login/', {
+          method: 'POST',
+          body: JSON.stringify({ email: cleanEmail, password }),
+        });
+        setAuthTokens('customer', res.access, res.refresh);
+        const mappedCustomer = mapBackendUserToCustomer(res.user);
+        const myOrders = await apiRequest<any[]>('/orders/', { authScope: 'customer' }).catch(() => []);
+
+        commitState((prev) => {
+          const exists = prev.customers.some((c) => c.id === mappedCustomer.id);
+          return {
+            ...prev,
+            customers: exists
+              ? prev.customers.map((c) => (c.id === mappedCustomer.id ? mappedCustomer : c))
+              : [mappedCustomer, ...prev.customers],
+            orders:
+              Array.isArray(myOrders) && myOrders.length > 0
+                ? myOrders.map(mapBackendOrder)
+                : prev.orders,
+          };
+        });
+        setCustomerId(mappedCustomer.id);
+        try {
+          localStorage.setItem(AUTH_CUSTOMER_KEY, mappedCustomer.id);
+        } catch {
+          // ignore
+        }
+        return { ok: true };
+      } catch (err) {
+        return {
+          ok: false,
+          error: err instanceof Error ? err.message : 'Invalid credentials.',
+        };
       }
-      return { ok: true };
     },
-    [state.customers]
+    [commitState]
   );
 
   const logoutCustomer = useCallback(() => {
     setCustomerId(null);
+    setAuthTokens('customer', null, null);
     try {
       localStorage.removeItem(AUTH_CUSTOMER_KEY);
     } catch {
@@ -496,6 +721,18 @@ export const NuhaStoreProvider: React.FC<{ children: React.ReactNode }> = ({ chi
         ...prev,
         customers: prev.customers.map((c) => (c.id === currentCustomer.id ? { ...c, ...patch } : c)),
       }));
+      if (getAuthToken('customer')) {
+        apiRequest('/auth/me/', {
+          method: 'PATCH',
+          authScope: 'customer',
+          body: JSON.stringify({
+            ...(patch.fullName !== undefined ? { full_name: patch.fullName } : {}),
+            ...(patch.phone !== undefined ? { phone: patch.phone } : {}),
+            ...(patch.defaultAddress !== undefined ? { default_address: patch.defaultAddress } : {}),
+            ...(patch.city !== undefined ? { city: patch.city } : {}),
+          }),
+        }).catch((err) => console.warn('Profile update sync failed:', err));
+      }
     },
     [currentCustomer, commitState]
   );
@@ -529,7 +766,7 @@ export const NuhaStoreProvider: React.FC<{ children: React.ReactNode }> = ({ chi
   );
 
   const placeOrder = useCallback(
-    (payload: CheckoutPayload) => {
+    async (payload: CheckoutPayload) => {
       if (cart.length === 0) {
         return { ok: false, error: 'Your shopping bag is empty.' };
       }
@@ -538,141 +775,47 @@ export const NuhaStoreProvider: React.FC<{ children: React.ReactNode }> = ({ chi
         state.deliverySettings.zones.find((z) => z.id === payload.deliveryZoneId && z.active) ||
         state.deliverySettings.zones[0];
 
-      const orderItems: Order['items'] = [];
-      let subtotal = 0;
-
-      for (const ci of cart) {
-        const prod = state.products.find((p) => p.id === ci.productId && p.published);
-        if (!prod) return { ok: false, error: 'One or more products are no longer available.' };
-        const variant = prod.variations.find((v) => v.id === ci.variationId) || prod.variations[0];
-        if (!variant || variant.stock < ci.quantity) {
-          return {
-            ok: false,
-            error: `Insufficient stock for ${prod.name} (${variant?.size || ''}).`,
-          };
-        }
-        const unitPrice = prod.price + (variant.priceDelta || 0);
-        subtotal += unitPrice * ci.quantity;
-        orderItems.push({
-          productId: prod.id,
-          productName: prod.name,
-          image: prod.images[0] || '',
-          variationId: variant.id,
-          color: variant.color,
-          size: variant.size,
-          sku: variant.sku,
-          unitPrice,
-          quantity: ci.quantity,
-        });
+      if (!zone) {
+        return { ok: false, error: 'Please select a valid delivery zone.' };
       }
 
-      let discountAmount = 0;
-      let appliedCode: string | undefined;
-      if (payload.couponCode) {
-        const check = validateCoupon(payload.couponCode, subtotal);
-        if (check.valid && check.coupon) {
-          discountAmount = check.discountUsd;
-          appliedCode = check.coupon.code;
-        }
-      }
-
-      const afterDiscount = Math.max(0, subtotal - discountAmount);
-      const deliveryFee =
-        afterDiscount >= state.deliverySettings.freeShippingThreshold ? 0 : zone?.fee || 0;
-      const taxAmount =
-        Math.round(afterDiscount * (state.storeSettings.taxPercent / 100) * 100) / 100;
-      const totalAmount = Math.round((afterDiscount + deliveryFee + taxAmount) * 100) / 100;
-
-      const isChapaPaid = payload.paymentMethod === 'chapa' && !!payload.chapaTxRef;
-      const now = new Date().toISOString();
-      const orderNumber = `NUHA-${1043 + state.orders.length}`;
-
-      const newOrder: Order = {
-        id: `ord-${Date.now()}`,
-        orderNumber,
-        customerId: currentCustomer?.id,
-        customerName: payload.customerName.trim(),
-        customerEmail: payload.customerEmail.trim().toLowerCase(),
-        customerPhone: payload.customerPhone.trim(),
-        shippingAddress: payload.shippingAddress.trim(),
-        city: payload.city.trim(),
-        deliveryZoneName: zone?.name || 'Standard Courier',
-        items: orderItems,
-        subtotal,
-        discountAmount,
-        couponCode: appliedCode,
-        deliveryFee,
-        taxAmount,
-        totalAmount,
-        paymentMethod: payload.paymentMethod,
-        paymentStatus: isChapaPaid ? 'paid' : 'pending',
-        chapaTxRef: payload.chapaTxRef,
-        chapaVerifiedAt: isChapaPaid ? now : undefined,
-        status: isChapaPaid ? 'confirmed' : 'pending',
-        timeline: isChapaPaid
-          ? [
-              {
-                status: 'pending',
-                label: 'Order Placed',
-                note: 'Submitted online via NUHA STORE Checkout.',
-                timestamp: now,
-              },
-              {
-                status: 'confirmed',
-                label: 'Chapa Payment Verified',
-                note: `Server-verified Chapa ref ${payload.chapaTxRef}.`,
-                timestamp: now,
-              },
-            ]
-          : [
-              {
-                status: 'pending',
-                label: 'Order Placed',
-                note: `Awaiting ${payload.paymentMethod === 'cod' ? 'Cash on Delivery verification' : 'Bank Transfer confirmation'}.`,
-                timestamp: now,
-              },
-            ],
-        createdAt: now,
-      };
-
-      commitState((prev) => ({
-        ...prev,
-        orders: [newOrder, ...prev.orders],
-        products: prev.products.map((p) => ({
-          ...p,
-          variations: p.variations.map((v) => {
-            const ordered = orderItems.find((oi) => oi.productId === p.id && oi.variationId === v.id);
-            return ordered ? { ...v, stock: Math.max(0, v.stock - ordered.quantity) } : v;
+      try {
+        const res = await apiRequest<{ order: any }>('/checkout/', {
+          method: 'POST',
+          authScope: getAuthToken('customer') ? 'customer' : 'none',
+          body: JSON.stringify({
+            customer_name: payload.customerName.trim(),
+            customer_email: payload.customerEmail.trim().toLowerCase(),
+            customer_phone: payload.customerPhone.trim(),
+            shipping_address: payload.shippingAddress.trim(),
+            city: payload.city.trim(),
+            delivery_zone_id: Number(zone.id),
+            payment_method: payload.paymentMethod,
+            coupon_code: payload.couponCode || '',
+            items: cart.map((ci) => ({
+              product_id: Number(ci.productId),
+              variation_id: Number(ci.variationId),
+              quantity: ci.quantity,
+            })),
           }),
-        })),
-        coupons: appliedCode
-          ? prev.coupons.map((c) =>
-              c.code === appliedCode ? { ...c, usageCount: c.usageCount + 1 } : c
-            )
-          : prev.coupons,
-        activityLogs: appendLog(
-          prev.activityLogs,
-          isChapaPaid ? 'Placed Order & Verified Chapa Payment' : 'Placed New Order',
-          'Order',
-          newOrder.orderNumber,
-          { name: newOrder.customerName, role: 'customer' }
-        ),
-      }));
+        });
 
-      setCart([]);
-      return { ok: true, order: newOrder };
+        const newOrder = mapBackendOrder(res.order);
+        commitState((prev) => ({
+          ...prev,
+          orders: [newOrder, ...prev.orders],
+        }));
+        setCart([]);
+        syncBootstrap();
+        return { ok: true, order: newOrder };
+      } catch (err) {
+        return {
+          ok: false,
+          error: err instanceof Error ? err.message : 'Unable to place order.',
+        };
+      }
     },
-    [
-      cart,
-      state.deliverySettings,
-      state.products,
-      state.storeSettings.taxPercent,
-      state.orders.length,
-      currentCustomer?.id,
-      validateCoupon,
-      commitState,
-      appendLog,
-    ]
+    [cart, state.deliverySettings.zones, commitState, syncBootstrap]
   );
 
   const submitReview = useCallback(
@@ -696,8 +839,9 @@ export const NuhaStoreProvider: React.FC<{ children: React.ReactNode }> = ({ chi
             ord.items.some((it) => it.productId === payload.productId)
         );
       const shouldAutoPublish = state.storeSettings.autoApproveReviews || isVerifiedBuyer;
+      const tempId = `rev-${Date.now()}`;
       const review: Review = {
-        id: `rev-${Date.now()}`,
+        id: tempId,
         productId: payload.productId,
         productName: prod?.name || 'NUHA Piece',
         customerName: payload.customerName.trim() || 'Verified Client',
@@ -712,14 +856,27 @@ export const NuhaStoreProvider: React.FC<{ children: React.ReactNode }> = ({ chi
       commitState((prev) => ({
         ...prev,
         reviews: [review, ...prev.reviews],
-        activityLogs: appendLog(
-          prev.activityLogs,
-          shouldAutoPublish ? 'Published Verified Buyer Rating' : 'Submitted Review for Moderation',
-          'Review',
-          review.productName,
-          { name: review.customerName, role: 'customer' }
-        ),
       }));
+      apiRequest<any>('/reviews/', {
+        method: 'POST',
+        authScope: getAuthToken('customer') ? 'customer' : 'none',
+        body: JSON.stringify({
+          product: Number(payload.productId),
+          customer_name: review.customerName,
+          rating: review.rating,
+          title: review.title,
+          comment: review.comment,
+          order_number: payload.orderNumber || '',
+        }),
+      })
+        .then((saved) => {
+          const mapped = mapBackendReview(saved);
+          commitState((prev) => ({
+            ...prev,
+            reviews: prev.reviews.map((r) => (r.id === tempId ? mapped : r)),
+          }));
+        })
+        .catch((err) => console.warn('Review sync failed:', err));
     },
     [
       state.products,
@@ -727,14 +884,14 @@ export const NuhaStoreProvider: React.FC<{ children: React.ReactNode }> = ({ chi
       state.storeSettings.autoApproveReviews,
       currentCustomer,
       commitState,
-      appendLog,
     ]
   );
 
   const submitContactMessage = useCallback(
     (payload: { name: string; email: string; subject: string; message: string }) => {
+      const tempId = `msg-${Date.now()}`;
       const msg: ContactMessage = {
-        id: `msg-${Date.now()}`,
+        id: tempId,
         name: payload.name.trim(),
         email: payload.email.trim(),
         subject: payload.subject.trim() || 'Client Inquiry',
@@ -745,47 +902,58 @@ export const NuhaStoreProvider: React.FC<{ children: React.ReactNode }> = ({ chi
       commitState((prev) => ({
         ...prev,
         contactMessages: [msg, ...prev.contactMessages],
-        activityLogs: appendLog(prev.activityLogs, 'Submitted Concierge Inquiry', 'Message', msg.subject, {
-          name: msg.name,
-          role: 'customer',
-        }),
       }));
+      apiRequest<any>('/contact-messages/', {
+        method: 'POST',
+        body: JSON.stringify({
+          name: msg.name,
+          email: msg.email,
+          subject: msg.subject,
+          message: msg.message,
+        }),
+      })
+        .then((saved) => {
+          const mapped = mapBackendContactMessage(saved);
+          commitState((prev) => ({
+            ...prev,
+            contactMessages: prev.contactMessages.map((m) => (m.id === tempId ? mapped : m)),
+          }));
+        })
+        .catch((err) => console.warn('Contact message sync failed:', err));
     },
-    [commitState, appendLog]
+    [commitState]
   );
 
   // Admin Auth & RBAC
   const loginAdmin = useCallback(
     async (email: string, password: string) => {
       const cleanEmail = email.trim().toLowerCase();
-      const found = state.adminUsers.find((a) => a.email.toLowerCase() === cleanEmail);
-      if (!found || !found.active) {
-        return { ok: false, error: 'Admin account not found or deactivated.' };
+      try {
+        const res = await apiRequest<{ access: string; refresh: string; user: any }>('/auth/login/', {
+          method: 'POST',
+          body: JSON.stringify({ email: cleanEmail, password }),
+        });
+        if (!res.user || res.user.role === 'customer') {
+          return { ok: false, error: 'This account does not have admin access.' };
+        }
+        setAuthTokens('admin', res.access, res.refresh);
+        const sess: AdminSession = {
+          adminId: String(res.user.id),
+          email: res.user.email,
+          name: res.user.full_name || res.user.username,
+          role: res.user.role,
+        };
+        setAdminSession(sess);
+        await syncAdminData();
+        return { ok: true };
+      } catch (err) {
+        return {
+          ok: false,
+          error: err instanceof Error ? err.message : 'Invalid admin credentials.',
+        };
       }
-      const ok = await verifyPassword(password, found.passwordHash);
-      if (!ok) {
-        return { ok: false, error: 'Invalid admin credentials.' };
-      }
-      const sess: AdminSession = {
-        adminId: found.id,
-        email: found.email,
-        name: found.name,
-        role: found.role,
-      };
-      setAdminSession(sess);
-      commitState((prev) => ({
-        ...prev,
-        adminUsers: prev.adminUsers.map((a) =>
-          a.id === found.id ? { ...a, lastActiveAt: new Date().toISOString() } : a
-        ),
-        activityLogs: appendLog(prev.activityLogs, 'Signed Into Admin Console', 'Auth', found.email, {
-          name: found.name,
-          role: found.role,
-        }),
-      }));
-      return { ok: true };
     },
-    [state.adminUsers, commitState, appendLog]
+    [syncAdminData]
   );
 
   const switchDemoAdminRole = useCallback(
@@ -802,7 +970,10 @@ export const NuhaStoreProvider: React.FC<{ children: React.ReactNode }> = ({ chi
     [state.adminUsers]
   );
 
-  const logoutAdmin = useCallback(() => setAdminSession(null), []);
+  const logoutAdmin = useCallback(() => {
+    setAdminSession(null);
+    setAuthTokens('admin', null, null);
+  }, []);
 
   const hasPermission = useCallback(
     (perm: PermissionKey) => {
@@ -816,6 +987,7 @@ export const NuhaStoreProvider: React.FC<{ children: React.ReactNode }> = ({ chi
   // Admin CRUD Mutations
   const upsertProduct = useCallback(
     (product: Product) => {
+      const isExistingId = /^\d+$/.test(product.id);
       commitState((prev) => {
         const byId = prev.products.some((p) => p.id === product.id);
         if (byId) {
@@ -891,6 +1063,47 @@ export const NuhaStoreProvider: React.FC<{ children: React.ReactNode }> = ({ chi
           ),
         };
       });
+
+      if (getAuthToken('admin')) {
+        const body = {
+          category: Number(product.categoryId),
+          name: product.name,
+          collection: product.collection,
+          material: product.material,
+          description: product.description,
+          craftsmanship_notes: product.craftsmanshipNotes,
+          price_usd: product.price,
+          compare_at_price_usd: product.compareAtPrice ?? null,
+          images: product.images,
+          published: product.published,
+          featured: product.featured,
+          display_order: product.order,
+          variations: product.variations.map((v) => ({
+            ...(/^\d+$/.test(v.id) ? { id: Number(v.id) } : {}),
+            color: v.color,
+            color_hex: v.colorHex,
+            size: v.size,
+            sku: v.sku,
+            price_delta_usd: v.priceDelta,
+            stock: v.stock,
+          })),
+        };
+        apiRequest<any>(isExistingId ? `/products/${product.id}/` : '/products/', {
+          method: isExistingId ? 'PUT' : 'POST',
+          authScope: 'admin',
+          body: JSON.stringify(body),
+        })
+          .then((saved) => {
+            const mapped = mapBackendProduct(saved);
+            commitState((prev) => ({
+              ...prev,
+              products: prev.products.some((p) => p.id === mapped.id || p.id === product.id)
+                ? prev.products.map((p) => (p.id === product.id || p.id === mapped.id ? mapped : p))
+                : [mapped, ...prev.products],
+            }));
+          })
+          .catch((err) => console.warn('Product sync failed:', err));
+      }
     },
     [commitState, appendLog]
   );
@@ -910,6 +1123,11 @@ export const NuhaStoreProvider: React.FC<{ children: React.ReactNode }> = ({ chi
           ),
         };
       });
+      if (getAuthToken('admin') && /^\d+$/.test(productId)) {
+        apiRequest(`/products/${productId}/`, { method: 'DELETE', authScope: 'admin' }).catch((err) =>
+          console.warn('Delete product sync failed:', err)
+        );
+      }
     },
     [commitState, appendLog]
   );
@@ -932,12 +1150,19 @@ export const NuhaStoreProvider: React.FC<{ children: React.ReactNode }> = ({ chi
           ),
         };
       });
+      if (getAuthToken('admin') && /^\d+$/.test(productId)) {
+        apiRequest(`/products/${productId}/toggle-published/`, {
+          method: 'POST',
+          authScope: 'admin',
+        }).catch((err) => console.warn('Toggle product published sync failed:', err));
+      }
     },
     [commitState, appendLog]
   );
 
   const updateProductVariationStock = useCallback(
     (productId: string, variationId: string, stock: number) => {
+      const nextStock = Math.max(0, stock);
       commitState((prev) => {
         const target = prev.products.find((p) => p.id === productId);
         return {
@@ -947,19 +1172,26 @@ export const NuhaStoreProvider: React.FC<{ children: React.ReactNode }> = ({ chi
               ? {
                   ...p,
                   variations: p.variations.map((v) =>
-                    v.id === variationId ? { ...v, stock: Math.max(0, stock) } : v
+                    v.id === variationId ? { ...v, stock: nextStock } : v
                   ),
                 }
               : p
           ),
           activityLogs: appendLog(
             prev.activityLogs,
-            `Updated Stock to ${Math.max(0, stock)}`,
+            `Updated Stock to ${nextStock}`,
             'Inventory',
             target?.name || productId
           ),
         };
       });
+      if (getAuthToken('admin') && /^\d+$/.test(productId) && /^\d+$/.test(variationId)) {
+        apiRequest(`/products/${productId}/variations/${variationId}/stock/`, {
+          method: 'PATCH',
+          authScope: 'admin',
+          body: JSON.stringify({ stock: nextStock }),
+        }).catch((err) => console.warn('Stock update sync failed:', err));
+      }
     },
     [commitState, appendLog]
   );
@@ -987,12 +1219,23 @@ export const NuhaStoreProvider: React.FC<{ children: React.ReactNode }> = ({ chi
           ),
         };
       });
+      if (getAuthToken('admin') && /^\d+$/.test(productId)) {
+        apiRequest(`/products/${productId}/`, {
+          method: 'PATCH',
+          authScope: 'admin',
+          body: JSON.stringify({
+            price_usd: Math.max(1, newPrice),
+            compare_at_price_usd: newCompareAt && newCompareAt > 0 ? newCompareAt : null,
+          }),
+        }).catch((err) => console.warn('Price update sync failed:', err));
+      }
     },
     [commitState, appendLog]
   );
 
   const upsertCategory = useCallback(
     (category: Category) => {
+      const isExistingId = /^\d+$/.test(category.id);
       commitState((prev) => {
         const exists = prev.categories.some((c) => c.id === category.id);
         const categories = exists
@@ -1009,6 +1252,29 @@ export const NuhaStoreProvider: React.FC<{ children: React.ReactNode }> = ({ chi
           ),
         };
       });
+      if (getAuthToken('admin')) {
+        apiRequest<any>(isExistingId ? `/categories/${category.id}/` : '/categories/', {
+          method: isExistingId ? 'PUT' : 'POST',
+          authScope: 'admin',
+          body: JSON.stringify({
+            name: category.name,
+            slug: category.slug,
+            description: category.description,
+            collection_tag: category.collectionTag,
+            image_url: category.image,
+            published: category.published,
+            display_order: category.order,
+          }),
+        })
+          .then((saved) => {
+            const mapped = mapBackendCategory(saved);
+            commitState((prev) => ({
+              ...prev,
+              categories: prev.categories.map((c) => (c.id === category.id ? mapped : c)),
+            }));
+          })
+          .catch((err) => console.warn('Category sync failed:', err));
+      }
     },
     [commitState, appendLog]
   );
@@ -1028,6 +1294,11 @@ export const NuhaStoreProvider: React.FC<{ children: React.ReactNode }> = ({ chi
           ),
         };
       });
+      if (getAuthToken('admin') && /^\d+$/.test(categoryId)) {
+        apiRequest(`/categories/${categoryId}/`, { method: 'DELETE', authScope: 'admin' }).catch((err) =>
+          console.warn('Delete category sync failed:', err)
+        );
+      }
     },
     [commitState, appendLog]
   );
@@ -1048,15 +1319,23 @@ export const NuhaStoreProvider: React.FC<{ children: React.ReactNode }> = ({ chi
           activityLogs: appendLog(prev.activityLogs, 'Reordered Categories', 'Category', sorted[idx].name),
         };
       });
+      if (getAuthToken('admin') && /^\d+$/.test(categoryId)) {
+        apiRequest(`/categories/${categoryId}/reorder/`, {
+          method: 'POST',
+          authScope: 'admin',
+          body: JSON.stringify({ direction: dir }),
+        }).catch((err) => console.warn('Reorder category sync failed:', err));
+      }
     },
     [commitState, appendLog]
   );
 
   const addMediaAsset = useCallback(
     (asset: Omit<MediaAsset, 'id' | 'uploadedAt'>) => {
+      const tempId = `med-${Date.now()}`;
       const created: MediaAsset = {
         ...asset,
-        id: `med-${Date.now()}`,
+        id: tempId,
         uploadedAt: new Date().toISOString(),
       };
       commitState((prev) => ({
@@ -1064,6 +1343,26 @@ export const NuhaStoreProvider: React.FC<{ children: React.ReactNode }> = ({ chi
         mediaLibrary: [created, ...prev.mediaLibrary],
         activityLogs: appendLog(prev.activityLogs, 'Uploaded Media Asset', 'Media', created.name),
       }));
+      if (getAuthToken('admin')) {
+        apiRequest<any>('/media/', {
+          method: 'POST',
+          authScope: 'admin',
+          body: JSON.stringify({
+            name: asset.name,
+            url: asset.url,
+            category: asset.category,
+            source: asset.source,
+          }),
+        })
+          .then((saved) => {
+            const mapped = mapBackendMedia(saved);
+            commitState((prev) => ({
+              ...prev,
+              mediaLibrary: prev.mediaLibrary.map((m) => (m.id === tempId ? mapped : m)),
+            }));
+          })
+          .catch((err) => console.warn('Media upload sync failed:', err));
+      }
       return created;
     },
     [commitState, appendLog]
@@ -1084,6 +1383,11 @@ export const NuhaStoreProvider: React.FC<{ children: React.ReactNode }> = ({ chi
           ),
         };
       });
+      if (getAuthToken('admin') && /^\d+$/.test(assetId)) {
+        apiRequest(`/media/${assetId}/`, { method: 'DELETE', authScope: 'admin' }).catch((err) =>
+          console.warn('Delete media sync failed:', err)
+        );
+      }
     },
     [commitState, appendLog]
   );
@@ -1100,6 +1404,21 @@ export const NuhaStoreProvider: React.FC<{ children: React.ReactNode }> = ({ chi
           section.label
         ),
       }));
+      if (getAuthToken('admin') && /^\d+$/.test(section.id)) {
+        apiRequest(`/homepage-sections/${section.id}/`, {
+          method: 'PUT',
+          authScope: 'admin',
+          body: JSON.stringify({
+            type: section.type,
+            label: section.label,
+            title: section.title,
+            subtitle: section.subtitle,
+            visible: section.visible,
+            display_order: section.order,
+            max_items: section.maxItems ?? null,
+          }),
+        }).catch((err) => console.warn('Homepage section sync failed:', err));
+      }
     },
     [commitState, appendLog]
   );
@@ -1125,12 +1444,20 @@ export const NuhaStoreProvider: React.FC<{ children: React.ReactNode }> = ({ chi
           ),
         };
       });
+      if (getAuthToken('admin') && /^\d+$/.test(sectionId)) {
+        apiRequest(`/homepage-sections/${sectionId}/reorder/`, {
+          method: 'POST',
+          authScope: 'admin',
+          body: JSON.stringify({ direction: dir }),
+        }).catch((err) => console.warn('Reorder section sync failed:', err));
+      }
     },
     [commitState, appendLog]
   );
 
   const upsertBanner = useCallback(
     (banner: Banner) => {
+      const isExistingId = /^\d+$/.test(banner.id);
       commitState((prev) => {
         const exists = prev.banners.some((b) => b.id === banner.id);
         const banners = exists
@@ -1147,6 +1474,31 @@ export const NuhaStoreProvider: React.FC<{ children: React.ReactNode }> = ({ chi
           ),
         };
       });
+      if (getAuthToken('admin')) {
+        apiRequest<any>(isExistingId ? `/banners/${banner.id}/` : '/banners/', {
+          method: isExistingId ? 'PUT' : 'POST',
+          authScope: 'admin',
+          body: JSON.stringify({
+            title: banner.title,
+            subtitle: banner.subtitle,
+            eyebrow: banner.eyebrow,
+            cta_label: banner.ctaLabel,
+            cta_target: banner.ctaTarget,
+            image_url: banner.image,
+            position: banner.position,
+            active: banner.active,
+            display_order: banner.order,
+          }),
+        })
+          .then((saved) => {
+            const mapped = mapBackendBanner(saved);
+            commitState((prev) => ({
+              ...prev,
+              banners: prev.banners.map((b) => (b.id === banner.id ? mapped : b)),
+            }));
+          })
+          .catch((err) => console.warn('Banner sync failed:', err));
+      }
     },
     [commitState, appendLog]
   );
@@ -1161,12 +1513,18 @@ export const NuhaStoreProvider: React.FC<{ children: React.ReactNode }> = ({ chi
           activityLogs: appendLog(prev.activityLogs, 'Deleted Banner', 'Banner', target?.title || bannerId),
         };
       });
+      if (getAuthToken('admin') && /^\d+$/.test(bannerId)) {
+        apiRequest(`/banners/${bannerId}/`, { method: 'DELETE', authScope: 'admin' }).catch((err) =>
+          console.warn('Delete banner sync failed:', err)
+        );
+      }
     },
     [commitState, appendLog]
   );
 
   const upsertCoupon = useCallback(
     (coupon: Coupon) => {
+      const isExistingId = /^\d+$/.test(coupon.id);
       commitState((prev) => {
         const exists = prev.coupons.some((c) => c.id === coupon.id);
         const coupons = exists
@@ -1183,6 +1541,30 @@ export const NuhaStoreProvider: React.FC<{ children: React.ReactNode }> = ({ chi
           ),
         };
       });
+      if (getAuthToken('admin')) {
+        apiRequest<any>(isExistingId ? `/coupons/${coupon.id}/` : '/coupons/', {
+          method: isExistingId ? 'PUT' : 'POST',
+          authScope: 'admin',
+          body: JSON.stringify({
+            code: coupon.code,
+            description: coupon.description,
+            discount_type: coupon.type,
+            value: coupon.value,
+            min_order_amount_usd: coupon.minOrderAmount,
+            max_uses: coupon.maxUses,
+            expires_at: coupon.expiresAt || null,
+            active: coupon.active,
+          }),
+        })
+          .then((saved) => {
+            const mapped = mapBackendCoupon(saved);
+            commitState((prev) => ({
+              ...prev,
+              coupons: prev.coupons.map((c) => (c.id === coupon.id ? mapped : c)),
+            }));
+          })
+          .catch((err) => console.warn('Coupon sync failed:', err));
+      }
     },
     [commitState, appendLog]
   );
@@ -1197,6 +1579,11 @@ export const NuhaStoreProvider: React.FC<{ children: React.ReactNode }> = ({ chi
           activityLogs: appendLog(prev.activityLogs, 'Deleted Coupon', 'Coupon', target?.code || couponId),
         };
       });
+      if (getAuthToken('admin') && /^\d+$/.test(couponId)) {
+        apiRequest(`/coupons/${couponId}/`, { method: 'DELETE', authScope: 'admin' }).catch((err) =>
+          console.warn('Delete coupon sync failed:', err)
+        );
+      }
     },
     [commitState, appendLog]
   );
@@ -1239,6 +1626,21 @@ export const NuhaStoreProvider: React.FC<{ children: React.ReactNode }> = ({ chi
           ),
         };
       });
+      if (getAuthToken('admin') && /^\d+$/.test(orderId)) {
+        apiRequest<any>(`/orders/${orderId}/update-status/`, {
+          method: 'POST',
+          authScope: 'admin',
+          body: JSON.stringify({ status, note }),
+        })
+          .then((saved) => {
+            const mapped = mapBackendOrder(saved);
+            commitState((prev) => ({
+              ...prev,
+              orders: prev.orders.map((o) => (o.id === orderId ? mapped : o)),
+            }));
+          })
+          .catch((err) => console.warn('Order status sync failed:', err));
+      }
     },
     [commitState, appendLog]
   );
@@ -1277,6 +1679,20 @@ export const NuhaStoreProvider: React.FC<{ children: React.ReactNode }> = ({ chi
           ),
         };
       });
+      if (getAuthToken('admin') && /^\d+$/.test(orderId)) {
+        apiRequest<any>(`/orders/${orderId}/verify-payment/`, {
+          method: 'POST',
+          authScope: 'admin',
+        })
+          .then((saved) => {
+            const mapped = mapBackendOrder(saved);
+            commitState((prev) => ({
+              ...prev,
+              orders: prev.orders.map((o) => (o.id === orderId ? mapped : o)),
+            }));
+          })
+          .catch((err) => console.warn('Verify payment sync failed:', err));
+      }
     },
     [commitState, appendLog]
   );
@@ -1299,6 +1715,12 @@ export const NuhaStoreProvider: React.FC<{ children: React.ReactNode }> = ({ chi
           ),
         };
       });
+      if (getAuthToken('admin') && /^\d+$/.test(customerIdTarget)) {
+        apiRequest(`/admin/customers/${customerIdTarget}/toggle-status/`, {
+          method: 'POST',
+          authScope: 'admin',
+        }).catch((err) => console.warn('Toggle customer status sync failed:', err));
+      }
     },
     [commitState, appendLog]
   );
@@ -1318,6 +1740,13 @@ export const NuhaStoreProvider: React.FC<{ children: React.ReactNode }> = ({ chi
           ),
         };
       });
+      if (getAuthToken('admin') && /^\d+$/.test(reviewId)) {
+        apiRequest(`/reviews/${reviewId}/moderate/`, {
+          method: 'POST',
+          authScope: 'admin',
+          body: JSON.stringify({ status }),
+        }).catch((err) => console.warn('Moderate review sync failed:', err));
+      }
     },
     [commitState, appendLog]
   );
@@ -1329,6 +1758,11 @@ export const NuhaStoreProvider: React.FC<{ children: React.ReactNode }> = ({ chi
         reviews: prev.reviews.filter((r) => r.id !== reviewId),
         activityLogs: appendLog(prev.activityLogs, 'Deleted Review', 'Review', reviewId),
       }));
+      if (getAuthToken('admin') && /^\d+$/.test(reviewId)) {
+        apiRequest(`/reviews/${reviewId}/`, { method: 'DELETE', authScope: 'admin' }).catch((err) =>
+          console.warn('Delete review sync failed:', err)
+        );
+      }
     },
     [commitState, appendLog]
   );
@@ -1340,12 +1774,34 @@ export const NuhaStoreProvider: React.FC<{ children: React.ReactNode }> = ({ chi
         pageContent: content,
         activityLogs: appendLog(prev.activityLogs, 'Updated Editorial Pages', 'PageContent', 'About & Contact'),
       }));
+      if (getAuthToken('admin')) {
+        apiRequest('/cms/page-content/', {
+          method: 'PATCH',
+          authScope: 'admin',
+          body: JSON.stringify({
+            about_eyebrow: content.aboutEyebrow,
+            about_headline: content.aboutHeadline,
+            about_intro: content.aboutIntro,
+            about_story_body: content.aboutStoryBody,
+            about_pillars: content.aboutPillars,
+            contact_headline: content.contactHeadline,
+            contact_subtitle: content.contactSubtitle,
+            contact_address: content.contactAddress,
+            contact_hours: content.contactHours,
+            contact_phone: content.contactPhone,
+            dubai_phone: content.dubaiPhone || '',
+            telegram_handle: content.telegramHandle || '',
+            contact_email: content.contactEmail,
+          }),
+        }).catch((err) => console.warn('Page content sync failed:', err));
+      }
     },
     [commitState, appendLog]
   );
 
   const upsertFaq = useCallback(
     (faq: FaqItem) => {
+      const isExistingId = /^\d+$/.test(faq.id);
       commitState((prev) => {
         const exists = prev.faqs.some((f) => f.id === faq.id);
         const faqs = exists ? prev.faqs.map((f) => (f.id === faq.id ? faq : f)) : [...prev.faqs, faq];
@@ -1355,6 +1811,27 @@ export const NuhaStoreProvider: React.FC<{ children: React.ReactNode }> = ({ chi
           activityLogs: appendLog(prev.activityLogs, exists ? 'Updated FAQ' : 'Added FAQ', 'FAQ', faq.question),
         };
       });
+      if (getAuthToken('admin')) {
+        apiRequest<any>(isExistingId ? `/faqs/${faq.id}/` : '/faqs/', {
+          method: isExistingId ? 'PUT' : 'POST',
+          authScope: 'admin',
+          body: JSON.stringify({
+            question: faq.question,
+            answer: faq.answer,
+            category: faq.category,
+            visible: faq.visible,
+            display_order: faq.order,
+          }),
+        })
+          .then((saved) => {
+            const mapped = mapBackendFaq(saved);
+            commitState((prev) => ({
+              ...prev,
+              faqs: prev.faqs.map((f) => (f.id === faq.id ? mapped : f)),
+            }));
+          })
+          .catch((err) => console.warn('FAQ sync failed:', err));
+      }
     },
     [commitState, appendLog]
   );
@@ -1366,6 +1843,11 @@ export const NuhaStoreProvider: React.FC<{ children: React.ReactNode }> = ({ chi
         faqs: prev.faqs.filter((f) => f.id !== faqId),
         activityLogs: appendLog(prev.activityLogs, 'Removed FAQ', 'FAQ', faqId),
       }));
+      if (getAuthToken('admin') && /^\d+$/.test(faqId)) {
+        apiRequest(`/faqs/${faqId}/`, { method: 'DELETE', authScope: 'admin' }).catch((err) =>
+          console.warn('Delete FAQ sync failed:', err)
+        );
+      }
     },
     [commitState, appendLog]
   );
@@ -1385,12 +1867,20 @@ export const NuhaStoreProvider: React.FC<{ children: React.ReactNode }> = ({ chi
           faqs: next.map((f, i) => ({ ...f, order: i + 1 })),
         };
       });
+      if (getAuthToken('admin') && /^\d+$/.test(faqId)) {
+        apiRequest(`/faqs/${faqId}/reorder/`, {
+          method: 'POST',
+          authScope: 'admin',
+          body: JSON.stringify({ direction: dir }),
+        }).catch((err) => console.warn('Reorder FAQ sync failed:', err));
+      }
     },
     [commitState]
   );
 
   const upsertNavLink = useCallback(
     (link: NavLinkItem) => {
+      const isExistingId = /^\d+$/.test(link.id);
       commitState((prev) => {
         const exists = prev.navLinks.some((n) => n.id === link.id);
         const navLinks = exists
@@ -1402,6 +1892,26 @@ export const NuhaStoreProvider: React.FC<{ children: React.ReactNode }> = ({ chi
           activityLogs: appendLog(prev.activityLogs, 'Updated Navigation', 'Navigation', link.label),
         };
       });
+      if (getAuthToken('admin')) {
+        apiRequest<any>(isExistingId ? `/nav-links/${link.id}/` : '/nav-links/', {
+          method: isExistingId ? 'PUT' : 'POST',
+          authScope: 'admin',
+          body: JSON.stringify({
+            label: link.label,
+            target: link.target,
+            visible: link.visible,
+            display_order: link.order,
+          }),
+        })
+          .then((saved) => {
+            const mapped = mapBackendNavLink(saved);
+            commitState((prev) => ({
+              ...prev,
+              navLinks: prev.navLinks.map((n) => (n.id === link.id ? mapped : n)),
+            }));
+          })
+          .catch((err) => console.warn('Nav link sync failed:', err));
+      }
     },
     [commitState, appendLog]
   );
@@ -1413,6 +1923,11 @@ export const NuhaStoreProvider: React.FC<{ children: React.ReactNode }> = ({ chi
         navLinks: prev.navLinks.filter((n) => n.id !== linkId),
         activityLogs: appendLog(prev.activityLogs, 'Deleted Nav Link', 'Navigation', linkId),
       }));
+      if (getAuthToken('admin') && /^\d+$/.test(linkId)) {
+        apiRequest(`/nav-links/${linkId}/`, { method: 'DELETE', authScope: 'admin' }).catch((err) =>
+          console.warn('Delete nav link sync failed:', err)
+        );
+      }
     },
     [commitState, appendLog]
   );
@@ -1432,6 +1947,13 @@ export const NuhaStoreProvider: React.FC<{ children: React.ReactNode }> = ({ chi
           navLinks: next.map((n, i) => ({ ...n, order: i + 1 })),
         };
       });
+      if (getAuthToken('admin') && /^\d+$/.test(linkId)) {
+        apiRequest(`/nav-links/${linkId}/reorder/`, {
+          method: 'POST',
+          authScope: 'admin',
+          body: JSON.stringify({ direction: dir }),
+        }).catch((err) => console.warn('Reorder nav link sync failed:', err));
+      }
     },
     [commitState]
   );
@@ -1443,6 +1965,20 @@ export const NuhaStoreProvider: React.FC<{ children: React.ReactNode }> = ({ chi
         footerConfig: config,
         activityLogs: appendLog(prev.activityLogs, 'Updated Footer Configuration', 'Footer', 'Store Footer'),
       }));
+      if (getAuthToken('admin')) {
+        apiRequest('/cms/footer/', {
+          method: 'PATCH',
+          authScope: 'admin',
+          body: JSON.stringify({
+            brand_statement: config.brandStatement,
+            newsletter_headline: config.newsletterHeadline,
+            copyright_text: config.copyrightText,
+            show_whatsapp_button: config.showWhatsAppButton,
+            shop_links: config.shopLinks,
+            client_care_links: config.clientCareLinks,
+          }),
+        }).catch((err) => console.warn('Footer config sync failed:', err));
+      }
     },
     [commitState, appendLog]
   );
@@ -1454,6 +1990,21 @@ export const NuhaStoreProvider: React.FC<{ children: React.ReactNode }> = ({ chi
         paymentSettings: settings,
         activityLogs: appendLog(prev.activityLogs, 'Updated Payment Gateway Settings', 'Settings', 'Chapa / Payments'),
       }));
+      if (getAuthToken('admin')) {
+        apiRequest('/settings/payment/', {
+          method: 'PATCH',
+          authScope: 'admin',
+          body: JSON.stringify({
+            chapa_enabled: settings.chapaEnabled,
+            chapa_mode: settings.chapaMode,
+            chapa_merchant_name: settings.chapaMerchantName,
+            chapa_public_key_mask: settings.chapaPublicKeyMask,
+            cod_enabled: settings.codEnabled,
+            bank_transfer_enabled: settings.bankTransferEnabled,
+            bank_account_info: settings.bankAccountInfo,
+          }),
+        }).catch((err) => console.warn('Payment settings sync failed:', err));
+      }
     },
     [commitState, appendLog]
   );
@@ -1465,6 +2016,32 @@ export const NuhaStoreProvider: React.FC<{ children: React.ReactNode }> = ({ chi
         deliverySettings: settings,
         activityLogs: appendLog(prev.activityLogs, 'Updated Delivery & Zone Fees', 'Settings', 'Logistics'),
       }));
+      if (getAuthToken('admin')) {
+        apiRequest('/settings/delivery/', {
+          method: 'PATCH',
+          authScope: 'admin',
+          body: JSON.stringify({
+            free_shipping_threshold_usd: settings.freeShippingThreshold,
+            packaging_note: settings.packagingNote,
+            whatsapp_concierge_enabled: settings.whatsappConciergeEnabled,
+          }),
+        }).catch((err) => console.warn('Delivery settings sync failed:', err));
+        settings.zones.forEach((z) => {
+          if (/^\d+$/.test(z.id)) {
+            apiRequest(`/delivery-zones/${z.id}/`, {
+              method: 'PUT',
+              authScope: 'admin',
+              body: JSON.stringify({
+                name: z.name,
+                region: z.region,
+                fee_usd: z.fee,
+                estimated_days: z.estimatedDays,
+                active: z.active,
+              }),
+            }).catch((err) => console.warn('Delivery zone sync failed:', err));
+          }
+        });
+      }
     },
     [commitState, appendLog]
   );
@@ -1476,12 +2053,32 @@ export const NuhaStoreProvider: React.FC<{ children: React.ReactNode }> = ({ chi
         storeSettings: settings,
         activityLogs: appendLog(prev.activityLogs, 'Updated Store Configuration', 'Settings', settings.storeName),
       }));
+      if (getAuthToken('admin')) {
+        apiRequest('/settings/store/', {
+          method: 'PATCH',
+          authScope: 'admin',
+          body: JSON.stringify({
+            store_name: settings.storeName,
+            tagline: settings.tagline,
+            currency_code: settings.currencyCode,
+            currency_symbol: settings.currencySymbol,
+            exchange_rate_etb: settings.exchangeRateEtb,
+            tax_percent: settings.taxPercent,
+            whatsapp_number: settings.whatsappNumber,
+            support_email: settings.supportEmail,
+            cloudinary_cloud_name: settings.cloudinaryCloudName,
+            cloudinary_upload_preset: settings.cloudinaryUploadPreset,
+            auto_approve_reviews: settings.autoApproveReviews,
+          }),
+        }).catch((err) => console.warn('Store settings sync failed:', err));
+      }
     },
     [commitState, appendLog]
   );
 
   const upsertAdminUser = useCallback(
     (admin: AdminUser) => {
+      const isExistingId = /^\d+$/.test(admin.id);
       commitState((prev) => {
         const exists = prev.adminUsers.some((a) => a.id === admin.id);
         const adminUsers = exists
@@ -1498,21 +2095,46 @@ export const NuhaStoreProvider: React.FC<{ children: React.ReactNode }> = ({ chi
           ),
         };
       });
+      if (getAuthToken('admin')) {
+        const [firstName, ...rest] = admin.name.trim().split(' ');
+        apiRequest<any>(isExistingId ? `/admin/users/${admin.id}/` : '/admin/users/', {
+          method: isExistingId ? 'PATCH' : 'POST',
+          authScope: 'admin',
+          body: JSON.stringify({
+            username: admin.email.split('@')[0],
+            email: admin.email,
+            first_name: firstName || admin.name,
+            last_name: rest.join(' '),
+            role: admin.role,
+            is_active: admin.active,
+            status: admin.active ? 'active' : 'blocked',
+          }),
+        })
+          .then((saved) => {
+            const mapped = mapBackendUserToAdmin(saved);
+            commitState((prev) => ({
+              ...prev,
+              adminUsers: prev.adminUsers.map((a) => (a.id === admin.id ? mapped : a)),
+            }));
+          })
+          .catch((err) => console.warn('Admin user sync failed:', err));
+      }
     },
     [commitState, appendLog]
   );
 
   const toggleRolePermission = useCallback(
     (role: AdminRoleId, perm: PermissionKey) => {
+      let nextPerms: PermissionKey[] = [];
       commitState((prev) => {
         const current = prev.rolePermissions[role] || [];
         const has = current.includes(perm);
-        const updated = has ? current.filter((p) => p !== perm) : [...current, perm];
+        nextPerms = has ? current.filter((p) => p !== perm) : [...current, perm];
         return {
           ...prev,
           rolePermissions: {
             ...prev.rolePermissions,
-            [role]: updated,
+            [role]: nextPerms,
           },
           activityLogs: appendLog(
             prev.activityLogs,
@@ -1522,6 +2144,20 @@ export const NuhaStoreProvider: React.FC<{ children: React.ReactNode }> = ({ chi
           ),
         };
       });
+      if (getAuthToken('admin')) {
+        apiRequest<any[]>('/admin/role-permissions/', { authScope: 'admin' })
+          .then((rows) => {
+            const target = rows.find((r) => r.role === role);
+            if (target) {
+              return apiRequest(`/admin/role-permissions/${target.id}/`, {
+                method: 'PATCH',
+                authScope: 'admin',
+                body: JSON.stringify({ permissions: nextPerms }),
+              });
+            }
+          })
+          .catch((err) => console.warn('Role permission sync failed:', err));
+      }
     },
     [commitState, appendLog]
   );
@@ -1535,6 +2171,12 @@ export const NuhaStoreProvider: React.FC<{ children: React.ReactNode }> = ({ chi
         ),
         activityLogs: appendLog(prev.activityLogs, 'Marked Inquiry Replied', 'Message', msgId),
       }));
+      if (getAuthToken('admin') && /^\d+$/.test(msgId)) {
+        apiRequest(`/contact-messages/${msgId}/mark-replied/`, {
+          method: 'POST',
+          authScope: 'admin',
+        }).catch((err) => console.warn('Mark replied sync failed:', err));
+      }
     },
     [commitState, appendLog]
   );

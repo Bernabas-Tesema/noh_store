@@ -121,7 +121,7 @@ export const CheckoutView: React.FC<CheckoutViewProps> = ({
     }
   };
 
-  const handleSubmitCheckout = (e: React.FormEvent) => {
+  const handleSubmitCheckout = async (e: React.FormEvent) => {
     e.preventDefault();
     setCheckoutError('');
     if (!fullName.trim() || !email.trim() || !phone.trim() || !address.trim()) {
@@ -134,7 +134,7 @@ export const CheckoutView: React.FC<CheckoutViewProps> = ({
       return;
     }
 
-    const res = placeOrder({
+    const res = await placeOrder({
       customerName: fullName,
       customerEmail: email,
       customerPhone: phone,
@@ -154,9 +154,9 @@ export const CheckoutView: React.FC<CheckoutViewProps> = ({
 
   const handleCompleteChapaVerification = () => {
     setVerifyingChapa(true);
-    setTimeout(() => {
+    setTimeout(async () => {
       const txRef = `CHAPA-NH-${Math.floor(100000 + Math.random() * 899999)}`;
-      const res = placeOrder({
+      const res = await placeOrder({
         customerName: fullName,
         customerEmail: email,
         customerPhone: phone,

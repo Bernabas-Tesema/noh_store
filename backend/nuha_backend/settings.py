@@ -19,6 +19,7 @@ ALLOWED_HOSTS = [
 ]
 
 INSTALLED_APPS = [
+    "jazzmin",
     "django.contrib.admin",
     "django.contrib.auth",
     "django.contrib.contenttypes",
@@ -89,12 +90,16 @@ USE_TZ = True
 
 STATIC_URL = "static/"
 STATIC_ROOT = BASE_DIR / "staticfiles"
+MEDIA_URL = "media/"
+MEDIA_ROOT = BASE_DIR / "media"
 
 DEFAULT_AUTO_FIELD = "django.db.models.BigAutoField"
 
 CORS_ALLOWED_ORIGINS = [
     o.strip()
-    for o in os.environ.get("CORS_ALLOWED_ORIGINS", "http://localhost:3000").split(",")
+    for o in os.environ.get(
+        "CORS_ALLOWED_ORIGINS", "http://localhost:3000,http://127.0.0.1:3000"
+    ).split(",")
     if o.strip()
 ]
 CORS_ALLOW_CREDENTIALS = True
@@ -124,3 +129,47 @@ SIMPLE_JWT = {
 CHAPA_SECRET_KEY = os.environ.get("CHAPA_SECRET_KEY", "")
 CHAPA_WEBHOOK_SECRET = os.environ.get("CHAPA_WEBHOOK_SECRET", "")
 CHAPA_BASE_URL = os.environ.get("CHAPA_BASE_URL", "https://api.chapa.co/v1")
+
+# Email configuration (defaults to console backend in DEBUG mode when SMTP is not set)
+EMAIL_BACKEND = os.environ.get(
+    "EMAIL_BACKEND",
+    "django.core.mail.backends.console.EmailBackend"
+    if DEBUG
+    else "django.core.mail.backends.smtp.EmailBackend",
+)
+EMAIL_HOST = os.environ.get("EMAIL_HOST", "smtp.gmail.com")
+EMAIL_PORT = int(os.environ.get("EMAIL_PORT", "587"))
+EMAIL_USE_TLS = os.environ.get("EMAIL_USE_TLS", "True").lower() in ("true", "1", "yes")
+EMAIL_HOST_USER = os.environ.get("EMAIL_HOST_USER", "")
+EMAIL_HOST_PASSWORD = os.environ.get("EMAIL_HOST_PASSWORD", "")
+DEFAULT_FROM_EMAIL = os.environ.get("DEFAULT_FROM_EMAIL", "NUHA STORE <noreply@nuhastore.com>")
+FRONTEND_URL = os.environ.get("FRONTEND_URL", "http://localhost:3000")
+
+JAZZMIN_SETTINGS = {
+    "site_title": "NUHA STORE Admin",
+    "site_header": "NUHA STORE",
+    "site_brand": "NUHA STORE",
+    "welcome_sign": "Welcome to NUHA STORE Admin",
+    "copyright": "NUHA STORE",
+    "search_model": ["store.Product", "store.Order", "store.User"],
+    "topmenu_links": [
+        {"name": "Home", "url": "admin:index", "permissions": ["auth.view_user"]},
+        {"model": "store.Product"},
+        {"model": "store.Order"},
+    ],
+    "show_sidebar": True,
+    "navigation_expanded": True,
+    "icons": {
+        "store.User": "fas fa-users",
+        "store.Product": "fas fa-shopping-bag",
+        "store.Category": "fas fa-tags",
+        "store.Order": "fas fa-receipt",
+        "store.Review": "fas fa-star",
+        "store.Coupon": "fas fa-ticket-alt",
+        "store.DeliveryZone": "fas fa-truck",
+        "store.Banner": "fas fa-images",
+        "store.StoreSettings": "fas fa-cog",
+        "store.PaymentSettings": "fas fa-credit-card",
+        "store.DeliverySettings": "fas fa-shipping-fast",
+    },
+}

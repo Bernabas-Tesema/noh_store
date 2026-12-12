@@ -1719,7 +1719,7 @@ export const INITIAL_STORE_STATE: NuhaStoreState = {
       ctaTarget: 'about',
       image: NUHA_IMAGES.aboutPortrait,
       position: 'editorial',
-      active: true,
+      active: false,
       order: 2,
     },
     {
