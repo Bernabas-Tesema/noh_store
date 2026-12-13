@@ -6,7 +6,8 @@ export const AboutView: React.FC = () => {
   const { state } = useNuhaStore();
   const { pageContent, banners, categories, products, storeSettings } = state;
   const editorialImg =
-    banners.find((b) => b.position === 'editorial' && b.active)?.image || banners[0]?.image;
+    banners.find((b) => b.position === 'editorial')?.image ||
+    '/src/assets/images/nuha_about_founder_portrait_clean.jpg';
 
   const showcaseCategories = categories
     .filter((c) => c.published)
@@ -16,24 +17,35 @@ export const AboutView: React.FC = () => {
   return (
     <div className="max-w-[1320px] mx-auto px-3 sm:px-6 lg:px-8 py-8 sm:py-14 space-y-10 sm:space-y-14">
       {/* Editorial Story Split */}
-      <div className="grid grid-cols-1 lg:grid-cols-12 gap-6 lg:gap-10 items-stretch bg-[#FFFFFF] border border-[#E3D9CA] rounded-2xl overflow-hidden">
-        <div className="lg:col-span-5 min-h-[320px] sm:min-h-[420px] bg-[#FAF7F2]">
+      <div className="grid grid-cols-1 lg:grid-cols-12 gap-6 lg:gap-8 items-center bg-[#FFFFFF] border border-[#E3D9CA] rounded-2xl overflow-hidden">
+        <div className="lg:col-span-5 h-[260px] sm:h-[320px] lg:h-[360px] bg-[#FAF7F2] flex items-center justify-center overflow-hidden">
           <img
             src={editorialImg}
             alt={pageContent.aboutHeadline}
             referrerPolicy="no-referrer"
-            className="w-full h-full object-cover object-top"
+            className="w-full h-full object-cover object-center"
           />
         </div>
-        <div className="lg:col-span-7 p-6 sm:p-12 flex flex-col justify-center space-y-5">
+        <div className="lg:col-span-7 p-6 sm:p-8 lg:p-10 flex flex-col justify-center space-y-4">
           <span className="text-xs uppercase tracking-[0.18em] text-[#731014] font-semibold">
-            {pageContent.aboutEyebrow}
+            {pageContent.aboutEyebrow || 'ABOUT NUHA STORE'}
           </span>
-          <h1 className="font-editorial text-3xl sm:text-5xl font-semibold text-[#181412] leading-tight">
+          <h1 className="font-editorial text-2xl sm:text-4xl font-semibold text-[#181412] leading-tight">
             {pageContent.aboutHeadline}
           </h1>
           <p className="text-sm sm:text-base text-[#463F3A] leading-relaxed">{pageContent.aboutIntro}</p>
           <p className="text-sm text-[#6F655E] leading-relaxed">{pageContent.aboutStoryBody}</p>
+          <div className="pt-2 flex flex-wrap gap-3 text-xs text-[#6F655E]">
+            <span className="px-3 py-1 rounded-full bg-[#FAF7F2] border border-[#E3D9CA]">
+              Direct Imports from China &amp; Dubai
+            </span>
+            <span className="px-3 py-1 rounded-full bg-[#FAF7F2] border border-[#E3D9CA]">
+              100% Authentic Products
+            </span>
+            <span className="px-3 py-1 rounded-full bg-[#FAF7F2] border border-[#E3D9CA]">
+              Addis Ababa &amp; Nationwide Delivery
+            </span>
+          </div>
         </div>
       </div>
 

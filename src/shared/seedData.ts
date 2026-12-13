@@ -19,7 +19,7 @@ export const NUHA_IMAGES = {
   ivoryTrainers: '/src/assets/images/nuha_shoes_ivory_trainers_1797029215570.jpg',
   charcoalSuit: '/src/assets/images/nuha_mens_charcoal_suit_1797029215879.jpg',
   chronographWatch: '/src/assets/images/nuha_acc_chronograph_watch_1797029216391.jpg',
-  aboutPortrait: '/src/assets/images/nuha_about_founder_portrait_1797029743905.jpg',
+  aboutPortrait: '/src/assets/images/nuha_about_founder_portrait_clean.jpg',
   cosmeticsSerum: '/src/assets/images/nuha_cosmetics_serum_set_1797030134167.jpg',
   cosmeticsLipsticks: '/src/assets/images/nuha_cosmetics_lipsticks_1797030135242.jpg',
   womensSilkDress: '/src/assets/images/nuha_womens_silk_dress_1797030134672.jpg',
@@ -2025,12 +2025,12 @@ export const INITIAL_STORE_STATE: NuhaStoreState = {
   ],
 
   pageContent: {
-    aboutEyebrow: 'FROM CHINA & DUBAI TO ETHIOPIA',
-    aboutHeadline: 'Shop Smart, Live Better — Cosmetics, Fashion, Human Hair & Shoes.',
+    aboutEyebrow: 'ABOUT NUHA STORE · CHINA & DUBAI TO ETHIOPIA',
+    aboutHeadline: 'NUHA STORE — Shop Smart, Live Better.',
     aboutIntro:
-      'NUHA STORE bridges premier sourcing hubs in China and Dubai directly with style-conscious shoppers in Ethiopia.',
+      'NUHA STORE is your trusted destination in Ethiopia for curated cosmetics, 100% virgin human hair, fashion, authentic Dubai perfumes, shoes, and watches.',
     aboutStoryBody:
-      "From botanical skincare and cosmetics to 100% virgin human hair, Women & Men's Fashion, authentic Dubai Perfumes, Handcrafted Shoes, Chronograph Watches, and Accessories, every piece is priced transparently in both Ethiopian Birr and US Dollars.",
+      "We source directly from premier suppliers in China and Dubai so our clients in Addis Ababa and across Ethiopia enjoy verified quality at fair prices—with transparent pricing in both Ethiopian Birr (ETB) and US Dollars ($), fast delivery, and dedicated concierge support.",
     aboutPillars: [
       {
         id: 'pil-1',
