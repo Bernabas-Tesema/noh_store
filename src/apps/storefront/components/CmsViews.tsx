@@ -23,7 +23,7 @@ export const AboutView: React.FC = () => {
             src={editorialImg}
             alt={pageContent.aboutHeadline}
             referrerPolicy="no-referrer"
-            className="w-full h-full object-cover object-center"
+            className="w-full h-full object-cover object-[center_22%]"
           />
         </div>
         <div className="lg:col-span-7 p-6 sm:p-8 lg:p-10 flex flex-col justify-center space-y-4">

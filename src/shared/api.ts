@@ -121,6 +121,44 @@ export async function apiRequest<T>(
   return parsed as T;
 }
 
+export async function uploadProductImage(
+  file: File,
+  category: 'product' | 'banner' | 'editorial' = 'product'
+): Promise<MediaAsset> {
+  const formData = new FormData();
+  formData.append('file', file);
+  formData.append('category', category);
+  formData.append('name', file.name.replace(/\.[^.]+$/, ''));
+
+  const headers: Record<string, string> = {};
+  const token = getAuthToken('admin');
+  if (token) {
+    headers.Authorization = `Bearer ${token}`;
+  }
+
+  const res = await fetch(`${API_BASE_URL}/media/upload/`, {
+    method: 'POST',
+    headers,
+    body: formData,
+  });
+
+  const text = await res.text();
+  let parsed: unknown = null;
+  if (text) {
+    try {
+      parsed = JSON.parse(text);
+    } catch {
+      parsed = null;
+    }
+  }
+
+  if (!res.ok) {
+    throw new Error(extractErrorMessage(parsed, `Upload failed (${res.status})`));
+  }
+
+  return mapBackendMedia(parsed);
+}
+
 const num = (v: unknown, fallback = 0): number => {
   const n = Number(v);
   return Number.isFinite(n) ? n : fallback;

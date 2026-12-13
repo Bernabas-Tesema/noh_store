@@ -12,6 +12,7 @@ import {
   Upload,
 } from 'lucide-react';
 import { useNuhaStore } from '../../../shared/store';
+import { uploadProductImage } from '../../../shared/api';
 import { formatMoney } from '../../../shared/crypto';
 import { Category, Product, ProductVariation } from '../../../shared/types';
 
@@ -174,6 +175,31 @@ export const AdminProductsView: React.FC = () => {
   } = useNuhaStore();
   const [search, setSearch] = useState('');
   const [editing, setEditing] = useState<Product | null>(null);
+  const [uploadingImage, setUploadingImage] = useState(false);
+  const [uploadError, setUploadError] = useState('');
+
+  const handleProductImageUpload = async (e: React.ChangeEvent<HTMLInputElement>) => {
+    const file = e.target.files?.[0];
+    e.target.value = '';
+    if (!file || !editing) return;
+    setUploadError('');
+    setUploadingImage(true);
+    try {
+      const asset = await uploadProductImage(file, 'product');
+      setEditing((prev) =>
+        prev
+          ? {
+              ...prev,
+              images: [asset.url, ...prev.images.slice(1).filter((u) => u && u !== asset.url)],
+            }
+          : prev
+      );
+    } catch (err) {
+      setUploadError(err instanceof Error ? err.message : 'Failed to upload image.');
+    } finally {
+      setUploadingImage(false);
+    }
+  };
 
   const filtered = state.products.filter((p) => {
     const q = search.trim().toLowerCase();
@@ -520,17 +546,41 @@ export const AdminProductsView: React.FC = () => {
               />
             </div>
 
-            {/* Image Selector from Media Library */}
+            {/* Image Upload & Selector from Media Library */}
             <div className="space-y-2">
               <label className="block text-xs font-semibold text-slate-700">
-                Primary Product Image (Select from Media Library or paste URL)
+                Primary Product Image (Upload file, pick from Media Library, or paste URL)
               </label>
-              <input
-                type="text"
-                value={editing.images[0] || ''}
-                onChange={(e) => setEditing({ ...editing, images: [e.target.value] })}
-                className="w-full px-3 py-2 border border-slate-200 font-mono text-xs"
-              />
+              <div className="flex flex-col sm:flex-row gap-2 items-stretch sm:items-center">
+                <label className="inline-flex items-center justify-center gap-2 px-3.5 py-2 bg-[#731014] hover:bg-[#5B0B0E] text-white text-xs font-semibold cursor-pointer shrink-0">
+                  <Upload className="w-3.5 h-3.5" />
+                  <span>{uploadingImage ? 'Uploading...' : 'Upload Image'}</span>
+                  <input
+                    type="file"
+                    accept="image/*"
+                    disabled={uploadingImage}
+                    onChange={handleProductImageUpload}
+                    className="hidden"
+                  />
+                </label>
+                <input
+                  type="text"
+                  value={editing.images[0] || ''}
+                  placeholder="/media/products/... or https://..."
+                  onChange={(e) =>
+                    setEditing({ ...editing, images: [e.target.value, ...editing.images.slice(1)] })
+                  }
+                  className="flex-1 px-3 py-2 border border-slate-200 font-mono text-xs"
+                />
+                {editing.images[0] && (
+                  <img
+                    src={editing.images[0]}
+                    alt="Product preview"
+                    className="w-10 h-10 object-cover border border-slate-200 shrink-0 bg-slate-50"
+                  />
+                )}
+              </div>
+              {uploadError && <p className="text-xs text-[#731014]">{uploadError}</p>}
               <div className="flex gap-2 overflow-x-auto pb-1">
                 {state.mediaLibrary.map((m) => (
                   <button

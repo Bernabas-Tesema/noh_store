@@ -33,6 +33,7 @@ from .views import (
     storefront_bootstrap,
     toggle_customer_status,
     toggle_wishlist,
+    upload_media_file,
     verify_email,
 )
 
@@ -53,6 +54,7 @@ router.register(r"admin/users", AdminUserViewSet, basename="admin-user")
 router.register(r"admin/role-permissions", RolePermissionConfigViewSet, basename="role-permission")
 
 urlpatterns = [
+    path("media/upload/", upload_media_file, name="media-upload"),
     path("", include(router.urls)),
     path("bootstrap/", storefront_bootstrap, name="storefront-bootstrap"),
     path("auth/register/", register_customer, name="auth-register"),

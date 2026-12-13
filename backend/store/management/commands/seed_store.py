@@ -187,7 +187,7 @@ class Command(BaseCommand):
 
         if not HomepageSection.objects.exists():
             sections = [
-                ("hero_banner", "Hero Campaign", "NUHA Archive", "", 1, None),
+                ("hero_banner", "Hero Campaign", "NUHA Store", "", 1, None),
                 ("featured_categories", "Categories", "Shop by Category", "Curated essentials", 2, 6),
                 ("catalog_grid", "Catalog Grid", "Featured Pieces", "In-stock arrivals", 3, 8),
                 ("reviews_showcase", "Reviews", "Verified Client Notes", "", 4, 4),

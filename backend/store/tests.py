@@ -2,10 +2,12 @@ import hashlib
 import hmac
 import json
 import re
+import tempfile
 from decimal import Decimal
 
 from django.contrib.auth import get_user_model
 from django.core import mail
+from django.core.files.uploadedfile import SimpleUploadedFile
 from django.core.management import call_command
 from django.test import override_settings
 from rest_framework import status
@@ -336,3 +338,28 @@ class NuhaStoreBackendTests(APITestCase):
         self.assertTrue(verify_resp.data["email_verified"])
         user = User.objects.get(email="selam@example.com")
         self.assertTrue(user.email_verified)
+
+    def test_admin_product_image_upload(self):
+        self.client.force_authenticate(user=self.admin_user)
+        with tempfile.TemporaryDirectory() as tmp_media:
+            with override_settings(MEDIA_ROOT=tmp_media):
+                img = SimpleUploadedFile(
+                    "silk-bag.png",
+                    b"\x89PNG\r\n\x1a\n\x00\x00\x00\rIHDR",
+                    content_type="image/png",
+                )
+                resp = self.client.post(
+                    "/api/media/upload/",
+                    {"file": img, "category": "product"},
+                    format="multipart",
+                )
+                self.assertEqual(resp.status_code, status.HTTP_201_CREATED)
+                self.assertTrue(resp.data["url"].startswith("/media/products/"))
+
+                bad_file = SimpleUploadedFile("script.txt", b"hello", content_type="text/plain")
+                bad_resp = self.client.post(
+                    "/api/media/upload/",
+                    {"file": bad_file},
+                    format="multipart",
+                )
+                self.assertEqual(bad_resp.status_code, status.HTTP_400_BAD_REQUEST)

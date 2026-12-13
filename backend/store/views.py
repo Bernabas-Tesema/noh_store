@@ -1,6 +1,7 @@
 import hashlib
 import hmac
 import logging
+import os
 import uuid
 from decimal import Decimal
 
@@ -8,6 +9,7 @@ import requests
 from django.conf import settings
 from django.contrib.auth import authenticate, get_user_model
 from django.contrib.auth.tokens import default_token_generator
+from django.core.files.storage import default_storage
 from django.core.mail import send_mail
 from django.db import transaction
 from django.db.models import F, Q, Sum
@@ -18,7 +20,8 @@ from django.utils.encoding import force_bytes, force_str
 from django.utils.http import urlsafe_base64_decode, urlsafe_base64_encode
 from django.utils.text import slugify
 from rest_framework import status, viewsets
-from rest_framework.decorators import action, api_view, permission_classes
+from rest_framework.decorators import action, api_view, parser_classes, permission_classes
+from rest_framework.parsers import FormParser, MultiPartParser
 from rest_framework.permissions import AllowAny, IsAuthenticated
 from rest_framework.response import Response
 from rest_framework_simplejwt.tokens import RefreshToken
@@ -585,6 +588,48 @@ class MediaAssetViewSet(viewsets.ModelViewSet):
     serializer_class = MediaAssetSerializer
     permission_classes = [IsContentManagerOrReadOnly]
     queryset = MediaAsset.objects.all()
+
+
+@api_view(["POST"])
+@permission_classes([IsCatalogManager])
+@parser_classes([MultiPartParser, FormParser])
+def upload_media_file(request):
+    """Upload a product or editorial image file to MEDIA_ROOT and register a MediaAsset."""
+    file_obj = request.FILES.get("file")
+    if not file_obj:
+        return Response({"detail": "No image file provided."}, status=status.HTTP_400_BAD_REQUEST)
+
+    ext = os.path.splitext(file_obj.name)[1].lower()
+    allowed_exts = {".jpg", ".jpeg", ".png", ".webp", ".gif", ".avif"}
+    if ext not in allowed_exts:
+        return Response(
+            {"detail": "Unsupported image format. Use JPG, PNG, WEBP, GIF, or AVIF."},
+            status=status.HTTP_400_BAD_REQUEST,
+        )
+    if file_obj.size > 10 * 1024 * 1024:
+        return Response(
+            {"detail": "Image file exceeds 10 MB limit."},
+            status=status.HTTP_400_BAD_REQUEST,
+        )
+
+    base_name = slugify(os.path.splitext(file_obj.name)[0]) or "product-image"
+    rel_path = f"products/{base_name}-{uuid.uuid4().hex[:8]}{ext}"
+    saved_path = default_storage.save(rel_path, file_obj)
+    raw_url = default_storage.url(saved_path)
+    url = raw_url if raw_url.startswith("http") else f"/{raw_url.lstrip('/')}"
+
+    category = request.data.get("category") or "product"
+    if category not in ("product", "banner", "editorial"):
+        category = "product"
+
+    asset = MediaAsset.objects.create(
+        name=request.data.get("name") or base_name,
+        url=url,
+        category=category,
+        source="upload",
+    )
+    _log_activity(request.user, "Uploaded Product Image", "Media", asset.name)
+    return Response(MediaAssetSerializer(asset).data, status=status.HTTP_201_CREATED)
 
 
 class HomepageSectionViewSet(viewsets.ModelViewSet):
