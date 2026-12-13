@@ -468,18 +468,6 @@ export const StorefrontHeader: React.FC<StorefrontHeaderProps> = ({
               >
                 {currentCustomer ? `My Account (${currentCustomer.fullName})` : 'Sign In / Create Account'}
               </button>
-              {onSwitchToAdmin && (
-                <button
-                  type="button"
-                  onClick={() => {
-                    setMobileMenuOpen(false);
-                    onSwitchToAdmin();
-                  }}
-                  className="block w-full text-left py-2 text-xs uppercase tracking-[0.08em] text-[#463F3A] font-medium"
-                >
-                  Admin Management Console
-                </button>
-              )}
             </div>
           </div>
         )}

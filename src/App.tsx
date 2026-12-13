@@ -1,5 +1,4 @@
 import React, { useEffect, useState } from 'react';
-import { ShieldCheck, Store } from 'lucide-react';
 import { NuhaStoreProvider } from './shared/store';
 import { CustomerApp } from './apps/storefront/CustomerApp';
 import { AdminApp } from './apps/admin/AdminApp';
@@ -33,7 +32,7 @@ const NuhaRootRouter: React.FC = () => {
   const switchApp = (nextMode: AppMode) => {
     setAppMode(nextMode);
     if (typeof window !== 'undefined') {
-      const targetUrl = nextMode === 'admin' ? '?app=admin' : window.location.pathname || '/';
+      const targetUrl = nextMode === 'admin' ? '/admin' : '/';
       window.history.pushState({ appMode: nextMode }, '', targetUrl);
       window.scrollTo({ top: 0, behavior: 'smooth' });
     }
@@ -46,36 +45,6 @@ const NuhaRootRouter: React.FC = () => {
       ) : (
         <AdminApp onSwitchToStorefront={() => switchApp('storefront')} />
       )}
-
-      {/* Subtle floating app switcher on tablet/desktop (mobile has quick access in drawer & footer) */}
-      <div
-        className="hidden md:flex fixed bottom-4 right-4 z-50 items-center bg-[#181412]/95 backdrop-blur-xs border border-[#3B322C] shadow-lg p-1 text-[11px] font-semibold tracking-wider uppercase"
-      >
-        <button
-          type="button"
-          onClick={() => switchApp('storefront')}
-          className={`inline-flex items-center gap-1.5 px-3 py-1.5 transition-colors cursor-pointer ${
-            appMode === 'storefront'
-              ? 'bg-[#731014] text-white'
-              : 'text-[#CFC6BB] hover:text-white'
-          }`}
-        >
-          <Store className="w-3.5 h-3.5" />
-          <span>Customer Site</span>
-        </button>
-        <button
-          type="button"
-          onClick={() => switchApp('admin')}
-          className={`inline-flex items-center gap-1.5 px-3 py-1.5 transition-colors cursor-pointer ${
-            appMode === 'admin'
-              ? 'bg-[#731014] text-white'
-              : 'text-[#CFC6BB] hover:text-white'
-          }`}
-        >
-          <ShieldCheck className="w-3.5 h-3.5" />
-          <span>Admin Console</span>
-        </button>
-      </div>
     </>
   );
 };

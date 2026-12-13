@@ -100,16 +100,6 @@ export const StorefrontFooter: React.FC<StorefrontFooterProps> = ({
               <span>WhatsApp Order Desk</span>
             </a>
           )}
-          <div className="pt-2">
-            <button
-              type="button"
-              onClick={onSwitchToAdmin}
-              className="inline-flex items-center gap-2 text-xs uppercase tracking-[0.08em] text-[#BDB3A8] hover:text-[#FAF7F2] underline underline-offset-4 transition-colors cursor-pointer"
-            >
-              <ShieldCheck className="w-3.5 h-3.5" />
-              <span>Admin Management Console</span>
-            </button>
-          </div>
         </div>
       </div>
 

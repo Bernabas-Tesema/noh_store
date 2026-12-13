@@ -61,7 +61,7 @@ export const AdminApp: React.FC<AdminAppProps> = ({ onSwitchToStorefront }) => {
   const [sidebarOpen, setSidebarOpen] = useState(false);
 
   // Admin Login Form
-  const [email, setEmail] = useState('director@nuhastore.com');
+  const [email, setEmail] = useState('admin@nuhastore.com');
   const [password, setPassword] = useState('NuhaAdmin2026!');
   const [authError, setAuthError] = useState('');
 
@@ -134,7 +134,7 @@ export const AdminApp: React.FC<AdminAppProps> = ({ onSwitchToStorefront }) => {
 
           <div className="pt-4 border-t border-[#E3D9CA] space-y-2 text-xs text-[#6F655E]">
             <p className="font-mono">
-              Director: director@nuhastore.com / NuhaAdmin2026!
+              Admin: admin@nuhastore.com / NuhaAdmin2026!
             </p>
             <button
               type="button"
