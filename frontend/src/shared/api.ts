@@ -26,6 +26,18 @@ import {
 
 export const API_BASE_URL = (import.meta.env.VITE_API_BASE_URL as string | undefined) || '/api';
 
+const BACKEND_ORIGIN = /^https?:\/\//i.test(API_BASE_URL)
+  ? API_BASE_URL.replace(/\/api\/?$/, '')
+  : '';
+
+export function resolveMediaUrl(url: string | null | undefined): string {
+  if (!url) return '';
+  if (url.startsWith('/media/') && BACKEND_ORIGIN) {
+    return `${BACKEND_ORIGIN}${url}`;
+  }
+  return url;
+}
+
 const CUSTOMER_TOKEN_KEY = 'nuha_customer_jwt_access';
 const CUSTOMER_REFRESH_KEY = 'nuha_customer_jwt_refresh';
 const ADMIN_TOKEN_KEY = 'nuha_admin_jwt_access';
@@ -171,7 +183,7 @@ export function mapBackendCategory(c: any): Category {
     slug: c.slug || '',
     description: c.description || '',
     collectionTag: c.collection_tag || '',
-    image: c.image_url || '',
+    image: resolveMediaUrl(c.image_url),
     published: Boolean(c.published),
     order: num(c.display_order, 1),
   };
@@ -192,7 +204,7 @@ export function mapBackendProduct(p: any): Product {
       p.compare_at_price_usd !== null && p.compare_at_price_usd !== undefined
         ? num(p.compare_at_price_usd)
         : undefined,
-    images: Array.isArray(p.images) ? p.images : [],
+    images: Array.isArray(p.images) ? p.images.map((img: string) => resolveMediaUrl(img)) : [],
     variations: Array.isArray(p.variations)
       ? p.variations.map((v: any) => ({
           id: String(v.id),
@@ -219,7 +231,7 @@ export function mapBackendBanner(b: any): Banner {
     eyebrow: b.eyebrow || '',
     ctaLabel: b.cta_label || '',
     ctaTarget: b.cta_target || 'catalog',
-    image: b.image_url || '',
+    image: resolveMediaUrl(b.image_url),
     position: b.position || 'hero',
     active: Boolean(b.active),
     order: num(b.display_order, 1),
@@ -346,7 +358,7 @@ export function mapBackendMedia(m: any): MediaAsset {
   return {
     id: String(m.id),
     name: m.name || '',
-    url: m.url || '',
+    url: resolveMediaUrl(m.url),
     category: m.category || 'product',
     source: m.source || 'upload',
     uploadedAt: m.uploaded_at || new Date().toISOString(),
