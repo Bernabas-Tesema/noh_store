@@ -132,9 +132,14 @@ export const StorefrontHeader: React.FC<StorefrontHeaderProps> = ({
             <button
               type="button"
               onClick={() => onNavigate('home')}
-              className="font-editorial text-lg sm:text-2xl font-semibold tracking-[0.18em] sm:tracking-[0.22em] text-[#181412] hover:text-[#731014] transition-colors whitespace-nowrap shrink-0 cursor-pointer"
+              className="inline-flex items-center gap-2.5 font-editorial text-lg sm:text-2xl font-semibold tracking-[0.18em] sm:tracking-[0.22em] text-[#181412] hover:text-[#731014] transition-colors whitespace-nowrap shrink-0 cursor-pointer"
             >
-              {state.storeSettings.storeName}
+              <img
+                src="/nuha-logo.jpg"
+                alt={`${state.storeSettings.storeName} Logo`}
+                className="w-8 h-8 sm:w-9 sm:h-9 rounded-lg object-cover border border-[#DED3C4] shrink-0"
+              />
+              <span>{state.storeSettings.storeName}</span>
             </button>
           </div>
 

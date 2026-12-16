@@ -78,8 +78,13 @@ export const AdminApp: React.FC<AdminAppProps> = ({ onSwitchToStorefront }) => {
     return (
       <div className="min-h-screen bg-[#141210] text-[#FAF7F2] flex items-center justify-center p-5">
         <div className="bg-[#FAF7F2] text-[#181412] max-w-md w-full p-8 sm:p-10 border border-[#DED3C4] space-y-6">
-          <div className="space-y-1.5 text-center">
-            <span className="text-[11px] uppercase tracking-[0.2em] text-[#731014] font-semibold block">
+          <div className="space-y-2 text-center">
+            <img
+              src="/nuha-logo.jpg"
+              alt="NUHA STORE Logo"
+              className="w-14 h-14 rounded-xl object-cover mx-auto border border-[#DED3C4] shadow-xs"
+            />
+            <span className="text-[11px] uppercase tracking-[0.2em] text-[#731014] font-semibold block pt-1">
               NUHA STORE · OPERATIONS CONSOLE
             </span>
             <h1 className="font-editorial text-3xl font-semibold text-[#181412]">
@@ -207,9 +212,16 @@ export const AdminApp: React.FC<AdminAppProps> = ({ onSwitchToStorefront }) => {
       >
         <div>
           <div className="h-16 px-6 flex items-center justify-between border-b border-white/10">
-            <span className="font-editorial text-xl tracking-[0.2em] font-semibold text-white">
-              NUHA ADMIN
-            </span>
+            <div className="inline-flex items-center gap-2.5">
+              <img
+                src="/nuha-logo.jpg"
+                alt="NUHA STORE Logo"
+                className="w-8 h-8 rounded-lg object-cover border border-white/15 shrink-0"
+              />
+              <span className="font-editorial text-lg tracking-[0.18em] font-semibold text-white">
+                NUHA ADMIN
+              </span>
+            </div>
             <button
               type="button"
               onClick={() => setSidebarOpen(false)}

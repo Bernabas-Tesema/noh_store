@@ -1,23 +1,89 @@
 @import "tailwindcss";
 
+/* Design tokens. These also create utilities:
+   font-editorial, bg-cream, text-ink, text-brand, bg-brand, etc. */
+@theme {
+  --font-sans: 'Plus Jakarta Sans', -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+  --font-editorial: 'Cormorant Garamond', Georgia, serif;
+  --font-mono: 'JetBrains Mono', ui-monospace, SFMono-Regular, Menlo, monospace;
+
+  --color-brand: #731014;
+  --color-ink: #181412;
+  --color-cream: #F5EFE6;
+  --color-sand: #EFE7DC;
+  --color-stone-warm: #C9BEB0;
+}
+
 @layer base {
   html {
     scroll-behavior: smooth;
     -webkit-font-smoothing: antialiased;
     -moz-osx-font-smoothing: grayscale;
+    -webkit-tap-highlight-color: transparent;
   }
 
   body {
-    font-family: 'Plus Jakarta Sans', -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
     line-height: 1.6;
+    text-rendering: optimizeLegibility;
   }
 
-  .font-editorial {
-    font-family: 'Cormorant Garamond', Georgia, serif;
+  h1, h2, h3 {
+    text-wrap: balance;
+    line-height: 1.15;
   }
 
-  .font-mono {
-    font-family: 'JetBrains Mono', ui-monospace, SFMono-Regular, Menlo, monospace;
+  p {
+    text-wrap: pretty;
+  }
+
+  img {
+    background-color: var(--color-sand); /* soft placeholder while loading */
+  }
+
+  /* Clickable things look and feel clickable */
+  button:not(:disabled),
+  [role="button"]:not([aria-disabled="true"]),
+  select:not(:disabled),
+  summary {
+    cursor: pointer;
+  }
+
+  button:disabled {
+    cursor: not-allowed;
+  }
+
+  button, a, input, select, textarea {
+    transition-property: color, background-color, border-color, box-shadow, opacity, transform;
+    transition-duration: 200ms;
+    transition-timing-function: cubic-bezier(0.2, 0, 0, 1);
+  }
+
+  /* Gentle press feedback; shape and size stay the same */
+  button:not(:disabled):active {
+    transform: scale(0.98);
+  }
+
+  /* Visible keyboard focus */
+  :focus-visible {
+    outline: 2px solid var(--color-brand);
+    outline-offset: 3px;
+  }
+
+  /* Prevents iOS from zooming in when a field is tapped */
+  @media (max-width: 640px) {
+    input, select, textarea {
+      font-size: 16px;
+    }
+  }
+
+  @media (prefers-reduced-motion: reduce) {
+    html {
+      scroll-behavior: auto;
+    }
+    *, *::before, *::after {
+      animation-duration: 0.01ms !important;
+      transition-duration: 0.01ms !important;
+    }
   }
 }
 
@@ -26,10 +92,10 @@
   height: 7px;
 }
 ::-webkit-scrollbar-track {
-  background: #EFE7DC;
+  background: var(--color-sand);
 }
 ::-webkit-scrollbar-thumb {
-  background: #C9BEB0;
+  background: var(--color-stone-warm);
   border-radius: 999px;
 }
 ::-webkit-scrollbar-thumb:hover {
@@ -43,4 +109,3 @@
   -ms-overflow-style: none;
   scrollbar-width: none;
 }
-

@@ -129,7 +129,7 @@ export const CatalogView: React.FC<CatalogViewProps> = ({
     { value: 500, label: `Up to ${formatMoney(500, state.storeSettings)}` },
   ];
 
-  const renderFilterControls = () => (
+  const renderCategoryFilter = () => (
     <div className="space-y-6">
       <div className="flex items-center justify-between border-b border-[#EFE7DC] pb-3">
         <span className="text-xs uppercase tracking-[0.12em] font-semibold text-[#181412]">
@@ -163,7 +163,7 @@ export const CatalogView: React.FC<CatalogViewProps> = ({
         <div className="text-[11px] uppercase tracking-[0.12em] font-semibold text-[#786D65]">
           Category
         </div>
-        <div className="space-y-1 max-h-60 overflow-y-auto pr-1">
+        <div className="space-y-1 max-h-72 overflow-y-auto pr-1">
           <button
             type="button"
             onClick={() => {
@@ -205,6 +205,12 @@ export const CatalogView: React.FC<CatalogViewProps> = ({
           })}
         </div>
       </div>
+    </div>
+  );
+
+  const renderFilterControls = () => (
+    <div className="space-y-6">
+      {renderCategoryFilter()}
 
       {/* Price Ceiling */}
       <div className="space-y-2 border-t border-[#EFE7DC] pt-4">
@@ -373,15 +379,96 @@ export const CatalogView: React.FC<CatalogViewProps> = ({
         </div>
       </div>
 
-      {/* Main Layout: Desktop Left Sidebar + Product Grid */}
+      {/* Main Layout: Desktop Left Category Sidebar + Top Attribute Bar & Product Grid */}
       <div className="flex flex-col lg:flex-row gap-6 items-start">
-        {/* Desktop Sidebar Filters */}
+        {/* Desktop Sidebar (Categories) */}
         <aside className="hidden lg:block w-64 shrink-0 bg-[#FFFFFF] border border-[#E3D9CA] p-5 sticky top-32">
-          {renderFilterControls()}
+          {renderCategoryFilter()}
         </aside>
 
         {/* Product Grid Area */}
-        <div className="flex-1 min-w-0 w-full">
+        <div className="flex-1 min-w-0 w-full space-y-4">
+          {/* Desktop Horizontal Attribute Filter Bar (Price Budget, Material, Size) */}
+          <div className="hidden lg:flex flex-wrap items-center gap-3 bg-[#FFFFFF] border border-[#E3D9CA] px-4 py-3">
+            <div className="flex items-center gap-2">
+              <span className="text-[11px] uppercase tracking-[0.12em] font-semibold text-[#786D65] whitespace-nowrap">
+                Price Budget
+              </span>
+              <div className="relative">
+                <select
+                  aria-label="Price Budget filter"
+                  value={maxPrice}
+                  onChange={(e) => setMaxPrice(Number(e.target.value))}
+                  className="appearance-none bg-[#FAF7F2] border border-[#DED3C4] pl-3 pr-8 py-1.5 text-xs text-[#181412] focus:border-[#731014] focus:outline-hidden cursor-pointer"
+                >
+                  {priceBrackets.map((b) => (
+                    <option key={b.value} value={b.value}>
+                      {b.label}
+                    </option>
+                  ))}
+                </select>
+                <ChevronDown className="w-3.5 h-3.5 pointer-events-none absolute right-2.5 top-1/2 -translate-y-1/2 text-[#463F3A]" />
+              </div>
+            </div>
+
+            <div className="flex items-center gap-2">
+              <span className="text-[11px] uppercase tracking-[0.12em] font-semibold text-[#786D65] whitespace-nowrap">
+                Material
+              </span>
+              <div className="relative">
+                <select
+                  aria-label="Material filter"
+                  value={selectedMaterial}
+                  onChange={(e) => setSelectedMaterial(e.target.value)}
+                  className="appearance-none bg-[#FAF7F2] border border-[#DED3C4] pl-3 pr-8 py-1.5 text-xs text-[#181412] focus:border-[#731014] focus:outline-hidden cursor-pointer"
+                >
+                  <option value="all">All Materials</option>
+                  {materials.map((mat) => (
+                    <option key={mat} value={mat}>
+                      {mat}
+                    </option>
+                  ))}
+                </select>
+                <ChevronDown className="w-3.5 h-3.5 pointer-events-none absolute right-2.5 top-1/2 -translate-y-1/2 text-[#463F3A]" />
+              </div>
+            </div>
+
+            <div className="flex items-center gap-2">
+              <span className="text-[11px] uppercase tracking-[0.12em] font-semibold text-[#786D65] whitespace-nowrap">
+                Size / Volume
+              </span>
+              <div className="relative">
+                <select
+                  aria-label="Size filter"
+                  value={selectedSize}
+                  onChange={(e) => setSelectedSize(e.target.value)}
+                  className="appearance-none bg-[#FAF7F2] border border-[#DED3C4] pl-3 pr-8 py-1.5 text-xs text-[#181412] focus:border-[#731014] focus:outline-hidden cursor-pointer"
+                >
+                  <option value="all">All Sizes</option>
+                  {sizes.map((sz) => (
+                    <option key={sz} value={sz}>
+                      {sz}
+                    </option>
+                  ))}
+                </select>
+                <ChevronDown className="w-3.5 h-3.5 pointer-events-none absolute right-2.5 top-1/2 -translate-y-1/2 text-[#463F3A]" />
+              </div>
+            </div>
+
+            {(maxPrice > 0 || selectedMaterial !== 'all' || selectedSize !== 'all') && (
+              <button
+                type="button"
+                onClick={() => {
+                  setMaxPrice(0);
+                  setSelectedMaterial('all');
+                  setSelectedSize('all');
+                }}
+                className="ml-auto text-xs font-semibold text-[#731014] hover:underline cursor-pointer"
+              >
+                Clear Filters
+              </button>
+            )}
+          </div>
           {filtered.length === 0 ? (
             <div className="bg-[#FFFFFF] border border-[#E3D9CA] p-10 text-center space-y-3">
               <p className="text-base font-medium text-[#181412]">

@@ -24,8 +24,13 @@ export const StorefrontFooter: React.FC<StorefrontFooterProps> = ({
       <div className="max-w-[1360px] mx-auto px-6 sm:px-8 py-16 grid grid-cols-1 md:grid-cols-12 gap-10">
         {/* Brand Column */}
         <div className="md:col-span-5 space-y-4">
-          <div className="font-editorial text-2xl font-semibold tracking-[0.22em] text-[#FAF7F2]">
-            {storeSettings.storeName}
+          <div className="inline-flex items-center gap-3 font-editorial text-2xl font-semibold tracking-[0.22em] text-[#FAF7F2]">
+            <img
+              src="/nuha-logo.jpg"
+              alt={`${storeSettings.storeName} Logo`}
+              className="w-10 h-10 rounded-lg object-cover border border-[#3B322C] shrink-0"
+            />
+            <span>{storeSettings.storeName}</span>
           </div>
           <p className="text-sm text-[#BDB3A8] leading-relaxed max-w-md">
             {footerConfig.brandStatement}
